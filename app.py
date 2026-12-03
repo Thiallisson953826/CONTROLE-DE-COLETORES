@@ -73,8 +73,8 @@ TABLES = {
 }
 
 COLLECTOR_FIELDS = [
-    "serial", "situacao", "usuario_novo", "usuario_antigo", "funcao",
-    "galpao_setor", "modelo", "fabricante", "numero_coletor", "finalidade",
+    "serial", "situacao", "usuario_novo", "matricula", "funcao",
+    "galpao_setor", "pdv", "modelo", "fabricante", "numero_coletor", "finalidade",
     "fornecedor", "data_compra", "nota_fiscal", "status", "detalhes",
 ]
 
@@ -82,7 +82,8 @@ COLLECTOR_LABELS = {
     "serial": "SERIAL",
     "situacao": "SITUAÇÃO",
     "usuario_novo": "USUÁRIO NOVO",
-    "usuario_antigo": "USUÁRIO ANTIGO",
+    "matricula": "MATRÍCULA",
+    "pdv": "PDV",
     "funcao": "FUNÇÃO",
     "galpao_setor": "GALPÃO / SETOR",
     "modelo": "MODELO",
@@ -114,7 +115,135 @@ AVARIADO_LABELS = {
     "observacao": "OBSERVAÇÃO (COMO ACONTECEU)",
 }
 
-SUGGESTED_MODELS = ["UROVO", "ZEBRA", "HONEYWELL", "HPRT", "MOV FEST"]
+SUGGESTED_MODELS = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
+
+FUNCOES_PADRAO = [
+    "SEPARACAO", "SEPARACAO CEL", "CONFERENTE REC", "CONFERENTE EXP",
+    "EMPILHADOR", "CONTROLE ESTOQUE",
+]
+MODELOS_PADRAO = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
+FINALIDADES_PADRAO = ["OPERAÇÃO", "ADMINISTRATIVO", "TI"]
+
+# Seriais informados pelo usuário: o modelo é preenchido automaticamente.
+SERIAIS_POR_MODELO = {
+    "HONEYWELL": """19010B5125 19010B5542 19057B00B1 19010B5BBA 19056BD644 19056BD696 19057BOOC8 195700B1 19010B5AD8 19056BD48D 19010B484C 19010B4ADE 19010B4D29 19010B4DB7 19010B4FBE 19010B5855 19010B5907 19010B591B 19010B593F 19010B5965 19032B3D7C 19010B5970 19052B5D70 19056BD535 19056BD5F8 19056BD6A6 19056B6BC8 19056BD0FC 19057B0103 19010B58A6 19056B018B 19056BD190 19056BD2AB 19056BD56B 19056BD595 19056BD604 19056BD6C0 19056BD6CD 19056BD6A3 19056BD6AA 19056BDC3 19057B00B8 19057B0037 19057B013F 19057B0146""".split(),
+    "MOV FEST": """MT22BR50260400534 MT22BR50260400428 MT22BR50260900597 MT22BR50260900900 MT22BR50260900653 MT22BR50260900640 MT22BR50260900635 MT22BR50260900954 MT22BR50260900578 MT22BR50260900891 MT22BR50260900957 MT22BR50260900585 MT22BR50260900612 MT22BR50260900604 MT22BR50260900720 MT22BR50260900579 MT22BR50260900648 MT22BR50260900958 MT22BR50260900849 MT22BR50260900901 MT22BR50260900470 MT22BR50260900850 MT22BR50260900587 MT22BR50260900920 MT22BR50260900830 MT22BR50260900723 MT22BR50260900715 MT22BR50260900513 MT22BR50260900716 MT22BR50260900517 MT22BR50260900762 MT22BR50260900560 MT22BR50260900528 MT22BR50260900557 MT22BR50260900511 MT22BR50260900709 MT22BR50260900455 MT22BR50260900778 MT22BR50260900823 MT22BR50260900502 MT22BR50260900507 MT22BR50260900508 MT22BR50260900638 MT22BR50260900526 MT22BR50260900561 MT22BR50260900713 MT22BR50260900714 MT22BR50260900771 MT22BR50260900819 MT22BR50260900630""".split(),
+    "UROVO": """1112322003035 1742521099313 1742516001459 1742516001464 1112322003036 1742443002992 1112322003040 111233009948 1112322003006 1112338010082 1112338009943 1112322003038 1112338009949 1742443002997 1112322003034 1112338010062 1742516001461 1112322003041 1742516001244 1112322003039""".split(),
+    "ZEBRA": """22071523023116 22071523023141 22071523023436 22071523023760 22172523024900 22172523025887 22174523023537 22174523263 2227523023733 22286523029023 22287523022345 22287523023375 22287523023697 22287523023941 22288523021989 23101523021615 23101523021648 23101523022223 23101523022703 23102523020799 23102523021612 23102523022338 23104523020788""".split(),
+}
+SERIAL_MODELO = {serial: modelo for modelo, seriais in SERIAIS_POR_MODELO.items() for serial in seriais}
+
+# Relação de usuários e matrículas fornecida para preenchimento automático.
+USUARIOS_MATRICULAS = {
+    "TDC - GOMES EST": "322180", "TDC - THIALLISS": "898478", "TDC - CLODOMIR": "398225",
+    "TDC - CASTRO": "583600", "TDC - DO VALE": "614270", "TDC - JOSE MARC": "667056",
+    "TDC - IVANELSON": "702480", "TDC - RICK": "711551", "TDC - RICARDO M": "712027",
+    "TDC - JOSE FILH": "435899", "TDC - GILSON G.": "625817", "TDC - KLEBERTH": "492388",
+    "TDC - FABIO GOM": "564800", "TDC - NUNES": "549576", "DGO - DAS CHAGA": "518808",
+    "TDC - AGUIAR": "696153", "TDC - LAPA": "666637", "TDC - ALVES TOP": "852368",
+    "TDC - VITORIANO": "236", "G7 - CLAUDIO": "888290", "TDC - HELIOSMAR": "892360",
+    "TDC - KELSON": "895245", "TDC - LINDON J.": "830879", "TDC - MATEUS": "896809",
+    "TDC - Fco. Araú": "898475", "TDC - EDNARDO": "898837", "G14 - JAMYSSON": "899228",
+    "TDC - PEDRO H.": "898200", "TDC - ITALO": "898975", "TDC - JOSIVALDO": "898976",
+    "TDC - DOUGLAS": "303100", "TDC - ELITONIO": "264270", "TDC - RONYERIO": "641600",
+    "TDC - VANDERLEY": "435163", "TDC - R.SILVA": "728934", "TDC - MIRANDA": "674052",
+    "TDC - WILSON": "744573", "TDC - FARIAS": "518824", "TDC - MORAES": "687561",
+    "TDC - GILSON S.": "285919", "TDC - DE ASSIS": "613649", "TDC - CALDAS": "674044",
+    "TDC - MOURA": "762512", "TDC - GABRIEL": "476790", "TDC - VINICIUS": "801453",
+    "TDC - PAULO ROB": "606790", "TDC - DARCIO": "537985", "TDC - FRANCISCO": "672068",
+    "TDC - ENDSON": "877158", "TDC - ALEXANDRE": "801470", "G7 - ISAIAS": "829730",
+    "TDC - THACIO ES": "896373", "TDC - BENEDI G1": "896815", "TDC - KELLYSON": "896818",
+    "G14 - DANILO A": "896899", "G14 - GUSTAVO O": "896832", "TDC - TIAGO": "897572",
+    "TDC - ADRIANO": "474550", "TDC - ANTONIO J": "902461", "TDC - CARDOSO E": "899216",
+    "TDC - FLAVIO A.": "899215", "TDC - MARIA CLA": "899704", "TDC - BRENDA": "899871",
+    "TDC - EDVALDO": "667528", "TDC - ADALBERTO": "687553", "TDC - ALAN": "285862",
+    "TDC - VELOSO": "467529", "TDC - VIEIRA": "816590", "TDC - GENILSON": "591238",
+    "TDC - REIS": "606812", "TDC - CESAR": "261831", "TDC - JULIANO E": "896490",
+    "TDC - ANDRE": "726184", "TDC - HUGO": "860999", "TDC - DENIVAN": "740241",
+    "TDC - WILLAMS": "885258", "TDC - HENRIQUE": "888311", "G7 - THOMAS AL": "900242",
+    "TDC - LIRA": "342300", "TDC - EMANUEL": "555", "TDC - WESLLY": "896488",
+    "G1 - GUILHERME": "897573", "TDC - NATANAEL": "898977", "TDC - JOAO GABR": "903907",
+    "G2 - GISLANDO": "904928", "G1 - DE PAULA": "899536", "TDC - TIAGO (631981)": "631981",
+    "TDC - LUIZ": "739278", "TDC - CHAGAS": "199320", "TDC - RAYZA": "904093",
+    "TDC - ZÉ FRANCI": "547719", "TDC - RENATO": "612251", "TDC - JOAO NETO": "156124",
+    "TDC - SEBASTIAO": "591424", "TDC - PIMENTEL": "643092", "TDC - ALANKEVE": "645389",
+    "TDC - ALESSANDR": "711004", "TDC - J SOUSA": "670529", "TDC - LEANDRO": "670510",
+    "TDC - MOREIRA": "672033", "TDC - MELO": "716014", "TDC - WANDERSON": "890634",
+    "G1 - JOÃO VITO": "896493", "TDC - ELANO": "896817", "TDC - VANDO": "897904",
+    "G5 - VITOR SIL": "899230", "TDC - THAYRON": "899181", "TDC - LEONARD E": "900208",
+    "TDC - JAIRO H.": "900211", "TDC - HERNANDES": "900218", "TDC - CAUA": "899084",
+    "TDC - LUIZ F.": "900386", "G1 - WILLIAM": "900645", "TDC - GIVAGO": "780910",
+    "TDC - RUAN EST.": "900817", "TDC - CAVALCANT": "900820", "TDC - VITOR G.": "900818",
+    "TDC - AMANDA": "900758", "TDC - ELLEN": "900759", "IDC - MARCELO": "493350",
+    "IDC - UBIRATAN": "520217", "IDC - RAILSON": "583740", "IDC - EDUARDO": "873977",
+    "IDC - FELIPE NU": "898243", "IDC - JR ALENCA": "878985", "IDC - BOSCO": "235253",
+    "IDC - LUCIANO": "900552", "IDC - ITALO": "731668", "IDC - DANIEL G.": "898252",
+    "IDC - HUGO": "898246", "IDC - BISMARCK": "768804", "IDC - IAGO": "900635",
+    "IDC - ALLAN": "886017", "IDC - TAMYRIS": "898670", "IDC - JOSE": "498734",
+    "IDC - MARCOS P.": "585742", "IDC - BIANCA": "900549", "IDC - PEDRO H.": "893137",
+    "IDC - WALTER": "865837", "IDC - BRUNO F.": "741060", "IDC - PEDRO CPO": "900858",
+    "IDC - VALDERICO": "291099", "IDC - CLAUDIO": "745251", "IDC - MANO": "758370",
+    "TDC - WELLINGTO": "901486", "TDC - CAUA (901455)": "901455", "G2 - BRUNO": "901384",
+    "IDC - MARINALDO": "007", "IDC - NALDO": "415723", "IDC - FALISSON": "901251",
+    "IDC - GUSTAVO": "009", "IDC - FREITAS": "840718", "IDC - JACK": "010", "IDC - JOEL": "008",
+    "TDC - GABRIEL (902067)": "902067", "G4 - KELVEN": "902094", "TDC - WALLYSON": "902092",
+    "PDC - STENIO": "902773", "PDC - WELLITON": "564966", "PDC - FERNANDES": "550418",
+    "TDC - JUAN WMS": "905004", "TDC - GABRIELLY": "904931", "TDC - VILAR": "696218",
+    "IDC - LUANA": "902120", "TDC - RHYLDSON": "904837", "TDC - PAULO R": "905183",
+    "G5 - ANDERSON.": "905283", "PDC - HENRIQUE": "905564", "G5 - FRANCISCO": "905871",
+    "DAG - MARCO": "904815", "DAG - ELIELSON": "903918", "DAG - DANIELA": "859613",
+    "IDC - GUILHERME (901811)": "901811", "TDC- L.FERNANDO": "907330", "IDC - JEFFERSON": "902237",
+    "PDC - JHONES": "899321", "PDC - ALDEIR": "902050", "G2 - ANDERSON": "902459",
+    "IDC - CESAR": "903281", "TDC - RAILSON": "903674", "DPC - KAILES": "899037",
+    "DPC - ANTONIO": "534722", "DPC - EVANIO": "318345", "DPC - ERNANY": "526134",
+    "DPC - JONATHA": "752339", "TDC - JEZIEL": "904936", "TDC - RONALDO": "905001",
+    "TDC - JOSE": "905112", "DAG - MURILO": "805580", "PDC - PAULO": "906138",
+    "G4 - ALVES": "906173", "DPC - LAILSON": "906118", "IDC - CARLOS": "905935",
+    "TDC - SAMUEL": "867080", "TDC - KERLLON": "899805", "TDC - DHEYME": "763543",
+    "TDC - NATYELLE": "899696", "TDC - JEFFERSON": "896898", "IDC - OLIVEIRA": "172642",
+    "DAG - GUILHERME": "907407", "G9 - ITALO": "902443", "G9 - LIMARCOS": "902460",
+    "TDC - MAURICIO": "903404", "G4 - EDUARDO": "903410", "G13 - EVANYLSON": "903399",
+    "TDC - VIVEROS": "900894", "G2 - PAULO DAMA": "903958", "G2 - RUBENS": "903957",
+    "DPC - JOÃO D DE": "209473", "IDC - TOIN": "904062", "IDC - RITHELLY": "012",
+    "FLD - ANDERSON": "901826", "DAG - ODAIR": "888753", "DAG - VITÓRIA": "902192",
+    "PDC - EMERSON": "906135", "TDC - EUDES": "906636", "DPC - LUIS": "906224",
+    "TDC - JOÃO": "906740", "TDC - IKARO": "906097", "TDC - CASSIO ES": "660191",
+    "IDC - RAMON": "899761", "IDC - RICARDO": "898663", "IDC - TORRES": "899075",
+    "TDC - ROCHA": "901401", "IDC - HENRIQUE": "901613", "DAG - MARCOS": "907410",
+    "IDC - MARCIA": "901785", "TDC - ALISSON": "903391", "G14 - JEFFERSON": "903392",
+    "TDC - REGIS": "903008", "TDC - EVERTON": "903423", "G1 - CARLOS": "903956",
+    "TDC - DIONE": "549703", "TDC - DIEGO OTE": "904942", "DAG - RONAN": "836800",
+    "G7 - RAYFRAN": "906165", "FLD - vinicius": "906893", "TDC - DANIEL C": "900123",
+    "DPC - CESAR": "895466", "DAG - RAY": "907413", "IDC - ORLEANS": "901947",
+    "IDC - RAQUEL AP": "901852", "IDC - ARTUR (902253)": "902253", "G7 - JEANDERSO": "901454",
+    "IDC - ALISON": "825573", "PDC - ALLAN": "875546", "TDC - LIDIANE": "540986",
+    "PDC - JAIR": "703826", "IDC - RAFAEL VI": "905151", "DPC - MARCIEL": "659290",
+    "IDC - HIGOR": "905520", "IDC - DANIEL SA": "905521", "IDC - JOAO VICT": "905849",
+    "PDC - TIAGO": "906012", "DAG - CARLOS": "882038", "DAG - JOÃO": "905952",
+    "DTI - LEANDRO": "580848", "TDC - DIEGO": "899070", "TDC - FEITOSA": "549550",
+    "DAG - PIETRO": "907418", "IDC - JULIO": "902869", "IDC - JOÃO": "903552",
+    "TDC - DIVINO": "70970", "TDC - ANTONIO": "901369", "G2 - LEONIS": "837865",
+    "FLD - JARDEL": "759929", "FLD - DIUAN": "901825", "FLD - MOISÉS": "874540",
+    "FLD - DAVID": "799041", "DAG - ITALO": "897779", "DAG - VICENTE": "409235",
+    "FLD - MARCOS": "905953", "TDC - ANDRE (898188)": "898188", "TDC - CAIO PAIV": "902066",
+    "IDC - KEMYLYN": "900636", "TDC - MICAEL": "902441", "G17 - HYAGO": "902438",
+    "PDC - JANIO": "742422", "PDC - DOUGLAS": "902898", "G7 - HELILSON": "903692",
+    "TDC - EDUARDA": "903928", "PDC - MARCOS": "900887", "PDC - RICARDO": "904772",
+    "DPC - EDUARDO": "901442", "G2 - WESLLEN": "905499", "G1 - SILVA": "905747",
+    "G7 - CLAUDIO (906716)": "906716", "PDC - DIEGO": "906771", "G2 - GAUDINO": "907040",
+    "DAG - VICTOR": "907414", "IDC - TIM MAIA": "011", "TDC - JHONATA": "902170",
+    "PDC - JUNIOR": "508853", "DPC - LUCIVALDO": "749265", "DPC - AGENILSON": "794384",
+    "DPC - AGUINEL": "313602", "TDC - ROMULO": "904937", "IDC - GISELLY": "905337",
+    "TDC - EDUARDO": "905477", "G9 - DENIS": "905498", "TDC - ALMIR": "905483",
+    "FLD - JAIRO": "472425", "FLD - JEFINHO": "658812", "TDC - SCO OSVAL": "902748",
+    "TDC - JONATHAS": "897236", "TDC - JOSE OTE": "896844", "TDC - HENRIQUE (899535)": "899535",
+    "DAG - KAUAN": "907416",
+    "TDC - RELATÓRIO": "", "TDC - TI-INFRA": "", "TDC - FC J. HEN": "",
+    "TDC - SCO-COMPR": "", "TDC - SCO/PEDID": "", "TI - DILIS": "",
+    "Brito": "", "TDC - EDINARDO": "", "IDC - THALIS": "",
+    "DGO - AUDITOR": "", "IDC - ARTUR": "", "IDC - CELIAS": "",
+    "TDC - EUGENIO": "", "IDC - GUILHERME": "", "IDC - JOAO VICT": "905849",
+}
 
 
 def fetch(table):
@@ -181,10 +310,13 @@ def required_text(label, key, default=""):
     return st.text_input(label, value=str(default or ""), key=key)
 
 
-def collector_form(existing=None, key_prefix="new"):
-    # Corrige o ValueError: Series/DataFrame não pode ser avaliado como True/False.
-    is_new = existing is None
+def sincronizar_matricula(usuario_key, matricula_key):
+    usuario_atual = st.session_state.get(usuario_key, "")
+    st.session_state[matricula_key] = USUARIOS_MATRICULAS.get(usuario_atual, "")
 
+
+def collector_form(existing=None, key_prefix="new"):
+    is_new = existing is None
     if existing is None:
         existing = {}
     elif isinstance(existing, pd.Series):
@@ -192,76 +324,109 @@ def collector_form(existing=None, key_prefix="new"):
     elif isinstance(existing, pd.DataFrame):
         existing = existing.iloc[0].to_dict() if not existing.empty else {}
 
-    with st.form(
-        f"{key_prefix}_collector_form",
-        clear_on_submit=is_new,
-    ):
-        cols = st.columns(3)
-        values = {}
+    st.caption("Preencha os dados do equipamento. Os campos com lista permitem adicionar novas opções.")
+    c1, c2, c3 = st.columns(3)
 
-        for i, field in enumerate(COLLECTOR_FIELDS):
-            with cols[i % 3]:
-                if field == "data_compra":
-                    raw = existing.get(field)
-                    try:
-                        d = (
-                            date.fromisoformat(str(raw)[:10])
-                            if raw
-                            else date.today()
-                        )
-                    except Exception:
-                        d = date.today()
+    serial_key = f"{key_prefix}_serial"
+    serial_default = str(existing.get("serial") or "")
+    if serial_key not in st.session_state:
+        st.session_state[serial_key] = serial_default
+    serial = c1.text_input("SERIAL", key=serial_key)
 
-                    values[field] = st.date_input(
-                        COLLECTOR_LABELS[field],
-                        value=d,
-                        key=f"{key_prefix}_{field}",
-                    )
+    situacao_opcoes = ["EM USO", "AVARIADO", "BAIXADO"]
+    situacao = c2.selectbox("SITUAÇÃO", situacao_opcoes,
+        index=situacao_opcoes.index(str(existing.get("situacao") or "EM USO").upper())
+        if str(existing.get("situacao") or "EM USO").upper() in situacao_opcoes else 0,
+        key=f"{key_prefix}_situacao")
 
-                elif field == "detalhes":
-                    values[field] = st.text_area(
-                        COLLECTOR_LABELS[field],
-                        value=str(existing.get(field) or ""),
-                        key=f"{key_prefix}_{field}",
-                    )
+    # Usuário e matrícula ficam sincronizados pelo cadastro fornecido.
+    usuarios = sorted(set(USUARIOS_MATRICULAS) | ({str(existing.get("usuario_novo"))} if existing.get("usuario_novo") else set()))
+    user_key = f"{key_prefix}_usuario"
+    current_user = str(existing.get("usuario_novo") or "")
+    user_options = usuarios + ["ADICIONAR"]
+    user_index = user_options.index(current_user) if current_user in user_options else 0
+    usuario_sel = c3.selectbox("USUÁRIO / RESPONSÁVEL", user_options, index=user_index, key=user_key, on_change=sincronizar_matricula, args=(user_key, f"{key_prefix}_matricula"))
+    if usuario_sel == "ADICIONAR":
+        usuario = c3.text_input("Novo usuário", key=f"{key_prefix}_novo_usuario").strip()
+    else:
+        usuario = usuario_sel
+    matricula_auto = USUARIOS_MATRICULAS.get(usuario, str(existing.get("matricula") or ""))
+    matricula = c3.text_input("MATRÍCULA", value=matricula_auto, key=f"{key_prefix}_matricula", disabled=bool(usuario in USUARIOS_MATRICULAS))
 
-                else:
-                    values[field] = st.text_input(
-                        COLLECTOR_LABELS[field],
-                        value=str(existing.get(field) or ""),
-                        key=f"{key_prefix}_{field}",
-                    )
+    def select_add(label, options, field, col, current=""):
+        state_key = f"{key_prefix}_{field}_options"
+        if state_key not in st.session_state:
+            st.session_state[state_key] = list(options)
+        opts = st.session_state[state_key]
+        all_opts = opts + ([current] if current and current not in opts else []) + ["ADICIONAR"]
+        chosen = col.selectbox(label, all_opts,
+            index=all_opts.index(current) if current in all_opts else 0,
+            key=f"{key_prefix}_{field}_select")
+        if chosen == "ADICIONAR":
+            custom = col.text_input(f"Novo {label.lower()}", key=f"{key_prefix}_{field}_custom")
+            if col.button("ADICIONAR", key=f"{key_prefix}_{field}_add"):
+                value = custom.strip().upper()
+                if value and value not in st.session_state[state_key]:
+                    st.session_state[state_key].append(value)
+                st.rerun()
+            return custom.strip().upper()
+        return chosen
 
-        submitted = st.form_submit_button(
-            "Atualizar coletor" if not is_new else "Cadastrar coletor",
-            type="primary",
-            use_container_width=True,
-        )
+    c1, c2, c3 = st.columns(3)
+    funcao = select_add("FUNÇÃO", FUNCOES_PADRAO, "funcao", c1, str(existing.get("funcao") or ""))
+    setor = c2.text_input("GALPÃO / SETOR", value=str(existing.get("galpao_setor") or ""), key=f"{key_prefix}_galpao_setor")
+    pdv = c3.text_input("PDV", value=str(existing.get("pdv") or ""), key=f"{key_prefix}_pdv")
+
+    c1, c2, c3 = st.columns(3)
+    modelo_sugerido = SERIAL_MODELO.get(serial.strip().upper(), str(existing.get("modelo") or "").upper())
+    modelo = select_add("MODELO", MODELOS_PADRAO, "modelo", c1, modelo_sugerido)
+    if serial.strip().upper() in SERIAL_MODELO:
+        modelo = SERIAL_MODELO[serial.strip().upper()]
+        c1.info(f"Modelo identificado pelo serial: {modelo}")
+    finalidade = select_add("FINALIDADE", FINALIDADES_PADRAO, "finalidade", c2, str(existing.get("finalidade") or ""))
+    fabricante = c3.text_input("FABRICANTE", value=str(existing.get("fabricante") or ""), key=f"{key_prefix}_fabricante")
+
+    c1, c2, c3 = st.columns(3)
+    numero = c1.text_input("NÚMERO DO COLETOR", value=str(existing.get("numero_coletor") or ""), key=f"{key_prefix}_numero_coletor")
+    fornecedor = c2.text_input("FORNECEDOR", value=str(existing.get("fornecedor") or ""), key=f"{key_prefix}_fornecedor")
+    raw_date = existing.get("data_compra")
+    try:
+        compra_default = date.fromisoformat(str(raw_date)[:10]) if raw_date else date.today()
+    except Exception:
+        compra_default = date.today()
+    compra = c3.date_input("DATA DA COMPRA", value=compra_default, key=f"{key_prefix}_data_compra")
+
+    c1, c2 = st.columns(2)
+    nota = c1.text_input("NOTA FISCAL", value=str(existing.get("nota_fiscal") or ""), key=f"{key_prefix}_nota_fiscal")
+    detalhes = c2.text_area("DETALHES", value=str(existing.get("detalhes") or ""), key=f"{key_prefix}_detalhes")
+
+    b1, b2 = st.columns(2)
+    submitted = b1.button("ATUALIZAR COLETOR" if not is_new else "CADASTRAR COLETOR", type="primary", use_container_width=True, key=f"{key_prefix}_save")
+    # Mantém o botão ADICIONAR sempre visível para inclusão rápida de opções.
+    b2.caption("Use ADICIONAR nas listas de Função, Modelo e Finalidade para cadastrar novas opções.")
 
     if submitted:
-        missing = [
-            COLLECTOR_LABELS[f]
-            for f in COLLECTOR_FIELDS
-            if not str(values.get(f, "")).strip()
-        ]
-
+        values = {
+            "serial": serial.strip(), "situacao": situacao, "usuario_novo": usuario,
+            "matricula": matricula.strip(), "funcao": funcao, "galpao_setor": setor.strip(),
+            "pdv": pdv.strip().upper(), "modelo": modelo, "fabricante": fabricante.strip(),
+            "numero_coletor": numero.strip(), "finalidade": finalidade,
+            "fornecedor": fornecedor.strip(), "data_compra": compra.isoformat(),
+            "nota_fiscal": nota.strip(), "status": situacao, "detalhes": detalhes.strip(),
+        }
+        required = ["serial", "situacao", "usuario_novo", "matricula", "funcao", "galpao_setor", "pdv", "modelo", "finalidade"]
+        missing = [COLLECTOR_LABELS.get(f, f) for f in required if not str(values.get(f, "")).strip()]
         if missing:
-            st.error(
-                "Preencha todos os campos obrigatórios: "
-                + ", ".join(missing)
-            )
+            st.error("Preencha os campos obrigatórios: " + ", ".join(missing))
         else:
-            values["data_compra"] = values["data_compra"].isoformat()
-
+            # Corrige o modelo pelo serial, mesmo se o usuário não tiver alterado o campo.
+            values["modelo"] = SERIAL_MODELO.get(values["serial"].upper(), values["modelo"])
             try:
                 save_record("coletores", values, existing.get("id"))
                 st.success("Coletor salvo com sucesso.")
                 st.rerun()
             except Exception as e:
-                st.error(
-                    "Não foi possível salvar. Verifique se o SERIAL "
-                    f"já existe. Detalhe: {e}"
-                )
+                st.error(f"Não foi possível salvar. Confira se as novas colunas PDV e MATRÍCULA já foram criadas no Supabase. Detalhe: {e}")
 
 
 def generic_crud(
@@ -526,9 +691,12 @@ def pagina_avariados():
                 serial = st.text_input("NÚMERO DE SÉRIE")
                 modelo = st.text_input("MODELO")
                 setor = st.text_input("SETOR ONDE ESTAVA")
-                usuario = st.text_input("USUÁRIO")
+                usuario = st.selectbox("USUÁRIO", sorted(USUARIOS_MATRICULAS) + ["ADICIONAR"], key="avaria_usuario_sel")
+                if usuario == "ADICIONAR":
+                    usuario = st.text_input("Novo usuário", key="avaria_usuario_novo")
             with c2:
-                matricula = st.text_input("MATRÍCULA DO USUÁRIO")
+                matricula_auto = USUARIOS_MATRICULAS.get(usuario, "")
+                matricula = st.text_input("MATRÍCULA DO USUÁRIO", value=matricula_auto, key="avaria_matricula", disabled=bool(matricula_auto))
                 defeito = st.text_input("ONDE / QUAL DEFEITO")
                 conserto = st.selectbox("TEM CONSERTO (ATT)", ["", "SIM", "NÃO"])
                 sucata = st.selectbox("SUCATA", ["NÃO", "SIM"])
@@ -540,9 +708,10 @@ def pagina_avariados():
                 st.error("Informe o número de série.")
             else:
                 try:
+                    modelo_final = SERIAL_MODELO.get(serial.strip().upper(), modelo.strip().upper())
                     payload = {
                         "serial": serial.strip(),
-                        "modelo": modelo.strip(),
+                        "modelo": modelo_final,
                         "setor": setor.strip(),
                         "usuario": usuario.strip(),
                         "matricula_usuario": matricula.strip(),
@@ -669,7 +838,9 @@ def pagina_avariados():
                 st.text_input("Número de série", value=serial_reparado, disabled=True)
                 novo_setor = st.text_input("NOVO SETOR / GALPÃO")
                 novo_usuario = st.text_input("NOVO USUÁRIO / RESPONSÁVEL")
-                nova_funcao = st.text_input("FUNÇÃO")
+                nova_funcao = st.selectbox("FUNÇÃO", FUNCOES_PADRAO + ["ADICIONAR"], key=f"retorno_funcao_{registro['id']}")
+                if nova_funcao == "ADICIONAR":
+                    nova_funcao = st.text_input("Nova função", key=f"retorno_nova_funcao_{registro['id']}")
                 confirmar = st.form_submit_button("Confirmar retorno para uso", type="primary", use_container_width=True)
 
             if confirmar:
@@ -854,7 +1025,7 @@ elif page == "Coletores":
     st.title("Coletores")
     st.caption(
         "Cadastro patrimonial dos equipamentos. "
-        "Todos os 15 campos são obrigatórios."
+        "Cadastro com seleção de função, modelo, finalidade e responsável."
     )
 
     with st.expander("➕ Cadastrar novo coletor", expanded=True):
