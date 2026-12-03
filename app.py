@@ -90,18 +90,19 @@ COLLECTOR_LABELS = {
     "numero_coletor": "NÚMERO DO COLETOR",
     "finalidade": "FINALIDADE",
     "fornecedor": "FORNECEDOR",
-    "data_compra": "DATA DA COMPRA",
+    "data_compra": "DATA DA ENTREGA",
     "nota_fiscal": "NOTA FISCAL",
     "status": "STATUS",
     "detalhes": "DETALHES",
 }
 
 AVARIADO_FIELDS = [
-    "modelo", "setor", "usuario", "matricula_usuario",
+    "serial", "modelo", "setor", "usuario", "matricula_usuario",
     "onde_defeito", "tem_conserto_att", "sucata", "observacao",
 ]
 
 AVARIADO_LABELS = {
+    "serial": "SERIAL DO COLETOR",
     "modelo": "MODELO",
     "setor": "SETOR",
     "usuario": "USUÁRIO",
@@ -138,6 +139,50 @@ def save_record(table, payload, record_id=None):
 
 def delete_record(table, record_id):
     supabase.table(table).delete().eq("id", record_id).execute()
+
+
+def mark_collector_as_avariado(serial):
+    """
+    Localiza o coletor pelo serial e troca para AVARIADO os campos
+    status/situacao que estiverem marcados como EM USO.
+    """
+    serial = str(serial or "").strip()
+    if not serial:
+        return False, "Informe o serial do coletor."
+
+    result = (
+        supabase.table("coletores")
+        .select("*")
+        .eq("serial", serial)
+        .limit(1)
+        .execute()
+    )
+    records = result.data or []
+
+    if not records:
+        return False, f"O serial {serial} não foi encontrado no cadastro de coletores."
+
+    collector = records[0]
+    changes = {}
+
+    for field in ("status", "situacao"):
+        current = str(collector.get(field) or "").strip()
+        if re.search(r"EM\s*USO", current, flags=re.IGNORECASE):
+            changes[field] = "AVARIADO"
+
+    if changes:
+        (
+            supabase.table("coletores")
+            .update(changes)
+            .eq("id", collector["id"])
+            .execute()
+        )
+
+    return True, (
+        "Coletor localizado e retirado da contagem de EM USO."
+        if changes
+        else "Serial localizado. O coletor não estava marcado como EM USO."
+    )
 
 
 def excel_bytes(sheets):
@@ -333,8 +378,17 @@ def generic_crud(
                 )
             else:
                 try:
+                    if table == "avariados":
+                        ok, message = mark_collector_as_avariado(vals.get("serial"))
+                        if not ok:
+                            st.error(message)
+                            st.stop()
+
                     save_record(table, vals)
-                    st.success("Registro salvo.")
+                    if table == "avariados":
+                        st.success("Avariado cadastrado. " + message)
+                    else:
+                        st.success("Registro salvo.")
                     st.rerun()
                 except Exception as e:
                     st.error(f"Erro ao salvar: {e}")
@@ -414,8 +468,17 @@ def generic_crud(
                 )
             else:
                 try:
+                    if table == "avariados":
+                        ok, message = mark_collector_as_avariado(vals.get("serial"))
+                        if not ok:
+                            st.error(message)
+                            st.stop()
+
                     save_record(table, vals, row["id"])
-                    st.success("Registro atualizado.")
+                    if table == "avariados":
+                        st.success("Registro atualizado. " + message)
+                    else:
+                        st.success("Registro atualizado.")
                     st.rerun()
                 except Exception as e:
                     st.error(f"Erro ao atualizar: {e}")
