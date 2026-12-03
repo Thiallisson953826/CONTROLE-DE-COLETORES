@@ -264,6 +264,12 @@ def save_record(table, payload, record_id=None):
     if record_id:
         supabase.table(table).update(payload).eq("id", record_id).execute()
     else:
+        # A coluna legada usuario_antigo continua NOT NULL no Supabase.
+        # Ela fica oculta no formulário e recebe o responsável selecionado.
+        payload = dict(payload)
+        if table == "coletores":
+            responsavel = payload.get("usuario_novo") or payload.get("usuario") or "NÃO INFORMADO"
+            payload.setdefault("usuario_antigo", responsavel)
         supabase.table(table).insert(payload).execute()
 
 
