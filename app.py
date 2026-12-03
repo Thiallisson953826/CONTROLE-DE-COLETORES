@@ -73,7 +73,7 @@ TABLES = {
 }
 
 COLLECTOR_FIELDS = [
-    "serial", "situacao", "usuario_novo", "matricula", "funcao",
+    "serial", "situacao", "usuario_novo", "matricula", "usuario_antigo", "funcao",
     "galpao_setor", "pdv", "modelo", "fabricante", "numero_coletor", "finalidade",
     "fornecedor", "data_compra", "nota_fiscal", "status", "detalhes",
 ]
@@ -83,6 +83,7 @@ COLLECTOR_LABELS = {
     "situacao": "SITUAÇÃO",
     "usuario_novo": "USUÁRIO NOVO",
     "matricula": "MATRÍCULA",
+    "usuario_antigo": "USUÁRIO ANTIGO / RESPONSÁVEL",
     "pdv": "PDV",
     "funcao": "FUNÇÃO",
     "galpao_setor": "GALPÃO / SETOR",
@@ -123,6 +124,12 @@ FUNCOES_PADRAO = [
 ]
 MODELOS_PADRAO = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
 FINALIDADES_PADRAO = ["OPERAÇÃO", "ADMINISTRATIVO", "TI"]
+GALPOES_PADRAO = [
+    "G1 - TAD", "G2 - TAD", "G4 - TAD", "G5 - TDC", "G6 - TDC",
+    "G7 - TAD", "G8 - OTE", "G9 - TAD", "G10 - ATT", "G11- ATT",
+    "G13 - TAD", "G14 - TAD", "G15 - TAD",
+]
+FABRICANTES_PADRAO = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
 
 # Seriais informados pelo usuário: o modelo é preenchido automaticamente.
 SERIAIS_POR_MODELO = {
@@ -264,12 +271,6 @@ def save_record(table, payload, record_id=None):
     if record_id:
         supabase.table(table).update(payload).eq("id", record_id).execute()
     else:
-        # A coluna legada usuario_antigo continua NOT NULL no Supabase.
-        # Ela fica oculta no formulário e recebe o responsável selecionado.
-        payload = dict(payload)
-        if table == "coletores":
-            responsavel = payload.get("usuario_novo") or payload.get("usuario") or "NÃO INFORMADO"
-            payload.setdefault("usuario_antigo", responsavel)
         supabase.table(table).insert(payload).execute()
 
 
@@ -321,6 +322,13 @@ def sincronizar_matricula(usuario_key, matricula_key):
     st.session_state[matricula_key] = USUARIOS_MATRICULAS.get(usuario_atual, "")
 
 
+def atualizar_dados_pelo_serial(serial_key, modelo_key, fabricante_key):
+    serial_atual = str(st.session_state.get(serial_key, "")).strip().upper()
+    modelo = SERIAL_MODELO.get(serial_atual, "")
+    st.session_state[modelo_key] = modelo
+    st.session_state[fabricante_key] = modelo
+
+
 def atualizar_modelo_pelo_serial(serial_key, modelo_key):
     serial_atual = str(st.session_state.get(serial_key, "")).strip().upper()
     st.session_state[modelo_key] = SERIAL_MODELO.get(serial_atual, "")
@@ -335,7 +343,7 @@ def lista_seriais_cadastrados():
     return sorted(seriais)
 
 
-def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=False, modelo_key=None):
+def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=False, modelo_key=None, fabricante_key=None):
     local = coluna if coluna is not None else st
     opcoes_key = f"{key_prefix}_seriais_opcoes"
     if opcoes_key not in st.session_state:
@@ -347,7 +355,13 @@ def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=Fal
     key = f"{key_prefix}_serial"
     kwargs = {}
     if not dentro_formulario:
-        kwargs = {"on_change": atualizar_modelo_pelo_serial, "args": (key, modelo_key or f"{key_prefix}_modelo_select")}
+        if fabricante_key:
+            kwargs = {
+                "on_change": atualizar_dados_pelo_serial,
+                "args": (key, modelo_key or f"{key_prefix}_modelo_select", fabricante_key),
+            }
+        else:
+            kwargs = {"on_change": atualizar_modelo_pelo_serial, "args": (key, modelo_key or f"{key_prefix}_modelo_select")}
     escolhido = local.selectbox(label, opcoes, index=opcoes.index(atual.upper()) if atual and atual.upper() in opcoes else 0, key=key, **kwargs)
     if escolhido == "ADICIONAR":
         novo = local.text_input("Digite o novo SERIAL", key=f"{key_prefix}_serial_novo").strip().upper()
@@ -397,7 +411,11 @@ def collector_form(existing=None, key_prefix="new"):
     c1, c2, c3 = st.columns(3)
 
     serial_default = str(existing.get("serial") or "").strip().upper()
-    serial = campo_serial("SERIAL", key_prefix, c1, serial_default)
+    serial = campo_serial(
+        "SERIAL", key_prefix, c1, serial_default,
+        modelo_key=f"{key_prefix}_modelo_select",
+        fabricante_key=f"{key_prefix}_fabricante_select",
+    )
 
     situacao_opcoes = ["EM USO", "AVARIADO", "BAIXADO"]
     situacao = c2.selectbox("SITUAÇÃO", situacao_opcoes,
@@ -410,6 +428,12 @@ def collector_form(existing=None, key_prefix="new"):
     usuario = campo_usuario("USUÁRIO / RESPONSÁVEL", key_prefix, c3, current_user, matricula_key=f"{key_prefix}_matricula")
     matricula_auto = USUARIOS_MATRICULAS.get(usuario, str(existing.get("matricula") or ""))
     matricula = c3.text_input("MATRÍCULA", value=matricula_auto, key=f"{key_prefix}_matricula", disabled=bool(matricula_auto))
+    usuario_antigo = campo_usuario(
+        "USUÁRIO ANTIGO / RESPONSÁVEL (OPCIONAL)",
+        f"{key_prefix}_antigo",
+        c3,
+        str(existing.get("usuario_antigo") or ""),
+    )
 
     def select_add(label, options, field, col, current=""):
         state_key = f"{key_prefix}_{field}_options"
@@ -432,7 +456,7 @@ def collector_form(existing=None, key_prefix="new"):
 
     c1, c2, c3 = st.columns(3)
     funcao = select_add("FUNÇÃO", FUNCOES_PADRAO, "funcao", c1, str(existing.get("funcao") or ""))
-    setor = c2.text_input("GALPÃO / SETOR", value=str(existing.get("galpao_setor") or ""), key=f"{key_prefix}_galpao_setor")
+    setor = select_add("GALPÃO / SETOR", GALPOES_PADRAO, "galpao_setor", c2, str(existing.get("galpao_setor") or ""))
     pdv = c3.text_input("PDV", value=str(existing.get("pdv") or ""), key=f"{key_prefix}_pdv")
 
     c1, c2, c3 = st.columns(3)
@@ -442,7 +466,11 @@ def collector_form(existing=None, key_prefix="new"):
         modelo = SERIAL_MODELO[serial.strip().upper()]
         c1.info(f"Modelo identificado pelo serial: {modelo}")
     finalidade = select_add("FINALIDADE", FINALIDADES_PADRAO, "finalidade", c2, str(existing.get("finalidade") or ""))
-    fabricante = c3.text_input("FABRICANTE", value=str(existing.get("fabricante") or ""), key=f"{key_prefix}_fabricante")
+    fabricante_sugerido = SERIAL_MODELO.get(serial.strip().upper(), str(existing.get("fabricante") or "").upper())
+    fabricante = select_add("FABRICANTE", FABRICANTES_PADRAO, "fabricante", c3, fabricante_sugerido)
+    if serial.strip().upper() in SERIAL_MODELO:
+        fabricante = SERIAL_MODELO[serial.strip().upper()]
+        c3.info(f"Fabricante identificado pelo serial: {fabricante}")
 
     c1, c2, c3 = st.columns(3)
     numero = c1.text_input("NÚMERO DO COLETOR", value=str(existing.get("numero_coletor") or ""), key=f"{key_prefix}_numero_coletor")
@@ -466,7 +494,8 @@ def collector_form(existing=None, key_prefix="new"):
     if submitted:
         values = {
             "serial": serial.strip(), "situacao": situacao, "usuario_novo": usuario,
-            "matricula": matricula.strip(), "funcao": funcao, "galpao_setor": setor.strip(),
+            "matricula": matricula.strip(), "usuario_antigo": usuario_antigo.strip() or None,
+            "funcao": funcao, "galpao_setor": setor.strip(),
             "pdv": pdv.strip().upper(), "modelo": modelo, "fabricante": fabricante.strip(),
             "numero_coletor": numero.strip(), "finalidade": finalidade,
             "fornecedor": fornecedor.strip(), "data_compra": compra.isoformat(),
@@ -477,9 +506,17 @@ def collector_form(existing=None, key_prefix="new"):
         if missing:
             st.error("Preencha os campos obrigatórios: " + ", ".join(missing))
         else:
-            # Corrige o modelo pelo serial, mesmo se o usuário não tiver alterado o campo.
-            values["modelo"] = SERIAL_MODELO.get(values["serial"].upper(), values["modelo"])
+            # O serial conhecido determina modelo e fabricante.
+            modelo_identificado = SERIAL_MODELO.get(values["serial"].upper())
+            if modelo_identificado:
+                values["modelo"] = modelo_identificado
+                values["fabricante"] = modelo_identificado
             try:
+                if is_new:
+                    duplicado = supabase.table("coletores").select("id").eq("serial", values["serial"]).execute()
+                    if duplicado.data:
+                        st.error("Esse serial já está cadastrado. Abra o registro existente na opção de edição, em vez de cadastrar novamente.")
+                        return
                 save_record("coletores", values, existing.get("id"))
                 st.success("Coletor salvo com sucesso.")
                 st.rerun()
