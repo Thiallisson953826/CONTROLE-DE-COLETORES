@@ -315,6 +315,69 @@ def sincronizar_matricula(usuario_key, matricula_key):
     st.session_state[matricula_key] = USUARIOS_MATRICULAS.get(usuario_atual, "")
 
 
+def atualizar_modelo_pelo_serial(serial_key, modelo_key):
+    serial_atual = str(st.session_state.get(serial_key, "")).strip().upper()
+    st.session_state[modelo_key] = SERIAL_MODELO.get(serial_atual, "")
+
+
+def lista_seriais_cadastrados():
+    seriais = set(SERIAL_MODELO)
+    for tabela in ("coletores", "avariados"):
+        dados = fetch(tabela)
+        if not dados.empty and "serial" in dados.columns:
+            seriais.update(str(v).strip().upper() for v in dados["serial"].dropna() if str(v).strip())
+    return sorted(seriais)
+
+
+def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=False, modelo_key=None):
+    local = coluna if coluna is not None else st
+    opcoes_key = f"{key_prefix}_seriais_opcoes"
+    if opcoes_key not in st.session_state:
+        st.session_state[opcoes_key] = lista_seriais_cadastrados()
+    opcoes = list(st.session_state[opcoes_key])
+    if atual and atual.upper() not in opcoes:
+        opcoes.append(atual.upper())
+    opcoes = [""] + sorted(set(opcoes)) + ["ADICIONAR"]
+    key = f"{key_prefix}_serial"
+    kwargs = {}
+    if not dentro_formulario:
+        kwargs = {"on_change": atualizar_modelo_pelo_serial, "args": (key, modelo_key or f"{key_prefix}_modelo_select")}
+    escolhido = local.selectbox(label, opcoes, index=opcoes.index(atual.upper()) if atual and atual.upper() in opcoes else 0, key=key, **kwargs)
+    if escolhido == "ADICIONAR":
+        novo = local.text_input("Digite o novo SERIAL", key=f"{key_prefix}_serial_novo").strip().upper()
+        if not dentro_formulario and local.button("ADICIONAR", key=f"{key_prefix}_serial_add"):
+            if novo and novo not in st.session_state[opcoes_key]:
+                st.session_state[opcoes_key].append(novo)
+            st.session_state[key] = novo
+            st.rerun()
+        return novo
+    return escolhido
+
+
+def campo_usuario(label, key_prefix, coluna=None, atual="", dentro_formulario=False, matricula_key=None):
+    local = coluna if coluna is not None else st
+    usuarios_personalizados = st.session_state.get("usuarios_personalizados", [])
+    opcoes = [""] + sorted(set(USUARIOS_MATRICULAS) | set(usuarios_personalizados) | ({atual} if atual else set())) + ["ADICIONAR"]
+    escolhido = local.selectbox(
+        label, opcoes, index=opcoes.index(atual) if atual in opcoes else 0,
+        key=f"{key_prefix}_usuario_sel",
+        on_change=sincronizar_matricula if matricula_key and not dentro_formulario else None,
+        args=(f"{key_prefix}_usuario_sel", matricula_key) if matricula_key and not dentro_formulario else None,
+    )
+    if escolhido == "ADICIONAR":
+        novo = local.text_input("Novo usuário", key=f"{key_prefix}_usuario_novo").strip()
+        if not dentro_formulario and local.button("ADICIONAR", key=f"{key_prefix}_usuario_add"):
+            if novo:
+                personalizados = st.session_state.get("usuarios_personalizados", [])
+                if novo not in personalizados and novo not in USUARIOS_MATRICULAS:
+                    personalizados.append(novo)
+                st.session_state["usuarios_personalizados"] = personalizados
+                st.session_state[f"{key_prefix}_usuario_sel"] = novo
+                st.rerun()
+        return novo
+    return escolhido
+
+
 def collector_form(existing=None, key_prefix="new"):
     is_new = existing is None
     if existing is None:
@@ -327,11 +390,8 @@ def collector_form(existing=None, key_prefix="new"):
     st.caption("Preencha os dados do equipamento. Os campos com lista permitem adicionar novas opções.")
     c1, c2, c3 = st.columns(3)
 
-    serial_key = f"{key_prefix}_serial"
-    serial_default = str(existing.get("serial") or "")
-    if serial_key not in st.session_state:
-        st.session_state[serial_key] = serial_default
-    serial = c1.text_input("SERIAL", key=serial_key)
+    serial_default = str(existing.get("serial") or "").strip().upper()
+    serial = campo_serial("SERIAL", key_prefix, c1, serial_default)
 
     situacao_opcoes = ["EM USO", "AVARIADO", "BAIXADO"]
     situacao = c2.selectbox("SITUAÇÃO", situacao_opcoes,
@@ -340,18 +400,10 @@ def collector_form(existing=None, key_prefix="new"):
         key=f"{key_prefix}_situacao")
 
     # Usuário e matrícula ficam sincronizados pelo cadastro fornecido.
-    usuarios = sorted(set(USUARIOS_MATRICULAS) | ({str(existing.get("usuario_novo"))} if existing.get("usuario_novo") else set()))
-    user_key = f"{key_prefix}_usuario"
     current_user = str(existing.get("usuario_novo") or "")
-    user_options = usuarios + ["ADICIONAR"]
-    user_index = user_options.index(current_user) if current_user in user_options else 0
-    usuario_sel = c3.selectbox("USUÁRIO / RESPONSÁVEL", user_options, index=user_index, key=user_key, on_change=sincronizar_matricula, args=(user_key, f"{key_prefix}_matricula"))
-    if usuario_sel == "ADICIONAR":
-        usuario = c3.text_input("Novo usuário", key=f"{key_prefix}_novo_usuario").strip()
-    else:
-        usuario = usuario_sel
+    usuario = campo_usuario("USUÁRIO / RESPONSÁVEL", key_prefix, c3, current_user, matricula_key=f"{key_prefix}_matricula")
     matricula_auto = USUARIOS_MATRICULAS.get(usuario, str(existing.get("matricula") or ""))
-    matricula = c3.text_input("MATRÍCULA", value=matricula_auto, key=f"{key_prefix}_matricula", disabled=bool(usuario in USUARIOS_MATRICULAS))
+    matricula = c3.text_input("MATRÍCULA", value=matricula_auto, key=f"{key_prefix}_matricula", disabled=bool(matricula_auto))
 
     def select_add(label, options, field, col, current=""):
         state_key = f"{key_prefix}_{field}_options"
@@ -685,23 +737,28 @@ def pagina_avariados():
     st.caption("Acompanhe manutenção, reparo e baixa dos coletores pelo número de série.")
 
     with st.expander("➕ Registrar coletor avariado", expanded=False):
-        with st.form("novo_avariado", clear_on_submit=True):
-            c1, c2 = st.columns(2)
-            with c1:
-                serial = st.text_input("NÚMERO DE SÉRIE")
-                modelo = st.text_input("MODELO")
-                setor = st.text_input("SETOR ONDE ESTAVA")
-                usuario = st.selectbox("USUÁRIO", sorted(USUARIOS_MATRICULAS) + ["ADICIONAR"], key="avaria_usuario_sel")
-                if usuario == "ADICIONAR":
-                    usuario = st.text_input("Novo usuário", key="avaria_usuario_novo")
-            with c2:
-                matricula_auto = USUARIOS_MATRICULAS.get(usuario, "")
-                matricula = st.text_input("MATRÍCULA DO USUÁRIO", value=matricula_auto, key="avaria_matricula", disabled=bool(matricula_auto))
-                defeito = st.text_input("ONDE / QUAL DEFEITO")
-                conserto = st.selectbox("TEM CONSERTO (ATT)", ["", "SIM", "NÃO"])
-                sucata = st.selectbox("SUCATA", ["NÃO", "SIM"])
-            observacao = st.text_area("OBSERVAÇÃO (COMO ACONTECEU)")
-            salvar = st.form_submit_button("Registrar avaria", type="primary")
+        c1, c2 = st.columns(2)
+        with c1:
+            serial = campo_serial("NÚMERO DE SÉRIE", "avaria", c1, modelo_key="avaria_modelo")
+            modelo_sugerido_avaria = SERIAL_MODELO.get(str(serial).strip().upper(), "")
+            modelo_key = "avaria_modelo"
+            if modelo_key not in st.session_state:
+                st.session_state[modelo_key] = modelo_sugerido_avaria
+            modelo = c1.text_input("MODELO", key=modelo_key)
+            if modelo_sugerido_avaria:
+                c1.caption(f"Modelo identificado pelo serial: {modelo_sugerido_avaria}")
+            setor = c1.text_input("SETOR ONDE ESTAVA", key="avaria_setor")
+            usuario = campo_usuario("USUÁRIO", "avaria", c1, matricula_key="avaria_matricula")
+        with c2:
+            matricula_auto = USUARIOS_MATRICULAS.get(usuario, "")
+            if matricula_auto and st.session_state.get("avaria_matricula") != matricula_auto:
+                st.session_state["avaria_matricula"] = matricula_auto
+            matricula = c2.text_input("MATRÍCULA DO USUÁRIO", key="avaria_matricula", disabled=bool(matricula_auto))
+            defeito = c2.text_input("ONDE / QUAL DEFEITO", key="avaria_defeito")
+            conserto = c2.selectbox("TEM CONSERTO (ATT)", ["", "SIM", "NÃO"], key="avaria_conserto")
+            sucata = c2.selectbox("SUCATA", ["NÃO", "SIM"], key="avaria_sucata")
+        observacao = st.text_area("OBSERVAÇÃO (COMO ACONTECEU)", key="avaria_observacao")
+        salvar = st.button("Registrar avaria", type="primary", key="salvar_avaria")
 
         if salvar:
             if not serial.strip():
@@ -710,7 +767,7 @@ def pagina_avariados():
                 try:
                     modelo_final = SERIAL_MODELO.get(serial.strip().upper(), modelo.strip().upper())
                     payload = {
-                        "serial": serial.strip(),
+                        "serial": serial.strip().upper(),
                         "modelo": modelo_final,
                         "setor": setor.strip(),
                         "usuario": usuario.strip(),
@@ -721,7 +778,6 @@ def pagina_avariados():
                         "status": "SUCATA" if sucata == "SIM" else "EM MANUTENÇÃO",
                         "observacao": observacao.strip(),
                     }
-                    # Localiza o coletor cadastrado e atualiza seu status no cadastro principal.
                     cadastro = (
                         supabase.table("coletores")
                         .select("*")
@@ -729,10 +785,7 @@ def pagina_avariados():
                         .execute()
                     )
                     if not cadastro.data:
-                        st.error(
-                            "Esse SERIAL não foi encontrado na aba Coletores. "
-                            "Confira o número antes de registrar a avaria."
-                        )
+                        st.error("Esse SERIAL não foi encontrado na aba Coletores. Confira o número antes de registrar a avaria.")
                     else:
                         coletor_original = cadastro.data[0]
                         campos_status = {}
@@ -740,21 +793,12 @@ def pagina_avariados():
                             campos_status["status"] = "AVARIADO"
                         if "situacao" in coletor_original:
                             campos_status["situacao"] = "AVARIADO"
-
                         if not campos_status:
-                            st.error(
-                                "O cadastro desse coletor não possui coluna STATUS "
-                                "ou SITUAÇÃO para atualizar. Nenhuma avaria foi gravada."
-                            )
+                            st.error("O cadastro desse coletor não possui coluna STATUS ou SITUAÇÃO para atualizar.")
                         else:
                             save_record("avariados", payload)
-                            supabase.table("coletores").update(campos_status).eq(
-                                "id", coletor_original["id"]
-                            ).execute()
-                            st.success(
-                                "Avaria registrada. O cadastro principal foi atualizado "
-                                "para AVARIADO e o coletor saiu da lista e da contagem de EM USO."
-                            )
+                            supabase.table("coletores").update(campos_status).eq("id", coletor_original["id"]).execute()
+                            st.success("Avaria registrada. O coletor foi marcado como AVARIADO.")
                             st.rerun()
                 except Exception as e:
                     st.error(f"Erro ao registrar avaria: {e}")
@@ -834,14 +878,23 @@ def pagina_avariados():
             st.warning("Não encontrei esse serial na tabela Coletores. Confira o número de série e cadastre o equipamento original antes do retorno.")
         else:
             coletor = coletores_encontrados[0]
-            with st.form(f"retorno_coletor_{registro['id']}"):
-                st.text_input("Número de série", value=serial_reparado, disabled=True)
-                novo_setor = st.text_input("NOVO SETOR / GALPÃO")
-                novo_usuario = st.text_input("NOVO USUÁRIO / RESPONSÁVEL")
-                nova_funcao = st.selectbox("FUNÇÃO", FUNCOES_PADRAO + ["ADICIONAR"], key=f"retorno_funcao_{registro['id']}")
-                if nova_funcao == "ADICIONAR":
-                    nova_funcao = st.text_input("Nova função", key=f"retorno_nova_funcao_{registro['id']}")
-                confirmar = st.form_submit_button("Confirmar retorno para uso", type="primary", use_container_width=True)
+            st.text_input("Número de série", value=serial_reparado, disabled=True)
+            novo_setor = st.text_input("NOVO SETOR / GALPÃO", key=f"retorno_setor_{registro['id']}")
+            novo_usuario = campo_usuario(
+                "NOVO USUÁRIO / RESPONSÁVEL",
+                f"retorno_{registro['id']}",
+                matricula_key=f"retorno_matricula_{registro['id']}",
+            )
+            matricula_auto_retorno = USUARIOS_MATRICULAS.get(novo_usuario, "")
+            matricula_retorno = st.text_input(
+                "MATRÍCULA DO NOVO USUÁRIO",
+                key=f"retorno_matricula_{registro['id']}",
+                disabled=bool(matricula_auto_retorno),
+            )
+            nova_funcao = st.selectbox("FUNÇÃO", FUNCOES_PADRAO + ["ADICIONAR"], key=f"retorno_funcao_{registro['id']}")
+            if nova_funcao == "ADICIONAR":
+                nova_funcao = st.text_input("Nova função", key=f"retorno_nova_funcao_{registro['id']}")
+            confirmar = st.button("Confirmar retorno para uso", type="primary", use_container_width=True, key=f"confirmar_retorno_{registro['id']}")
 
             if confirmar:
                 if not novo_setor.strip() or not novo_usuario.strip():
@@ -857,6 +910,8 @@ def pagina_avariados():
                             alteracoes["galpao_setor"] = novo_setor.strip()
                         if "usuario_novo" in coletor:
                             alteracoes["usuario_novo"] = novo_usuario.strip()
+                        if "matricula" in coletor:
+                            alteracoes["matricula"] = matricula_retorno.strip()
                         if "funcao" in coletor:
                             alteracoes["funcao"] = nova_funcao.strip()
                         if not alteracoes:
