@@ -90,7 +90,7 @@ COLLECTOR_LABELS = {
     "numero_coletor": "NÚMERO DO COLETOR",
     "finalidade": "FINALIDADE",
     "fornecedor": "FORNECEDOR",
-    "data_compra": "DATA DA ENTREGA",
+    "data_compra": "DATA DA COMPRA",
     "nota_fiscal": "NOTA FISCAL",
     "status": "STATUS",
     "detalhes": "DETALHES",
@@ -462,9 +462,15 @@ def filter_em_uso(df, avariados_df=None):
 
     mask = pd.Series(False, index=df.index)
     for col in status_columns:
-        mask |= df[col].fillna("").astype(str).str.contains(
-            r"EM\\s*USO", case=False, regex=True
+        valores = (
+            df[col]
+            .fillna("")
+            .astype(str)
+            .str.upper()
+            .str.strip()
+            .str.replace(r"\s+", " ", regex=True)
         )
+        mask |= valores.eq("EM USO")
     result = df[mask].copy()
 
     if avariados_df is not None and not avariados_df.empty:
@@ -546,9 +552,41 @@ def pagina_avariados():
                         "status": "SUCATA" if sucata == "SIM" else "EM MANUTENÇÃO",
                         "observacao": observacao.strip(),
                     }
-                    save_record("avariados", payload)
-                    st.success("Avaria registrada. O serial será retirado da contagem de coletores em uso.")
-                    st.rerun()
+                    # Localiza o coletor cadastrado e atualiza seu status no cadastro principal.
+                    cadastro = (
+                        supabase.table("coletores")
+                        .select("*")
+                        .eq("serial", serial.strip())
+                        .execute()
+                    )
+                    if not cadastro.data:
+                        st.error(
+                            "Esse SERIAL não foi encontrado na aba Coletores. "
+                            "Confira o número antes de registrar a avaria."
+                        )
+                    else:
+                        coletor_original = cadastro.data[0]
+                        campos_status = {}
+                        if "status" in coletor_original:
+                            campos_status["status"] = "AVARIADO"
+                        if "situacao" in coletor_original:
+                            campos_status["situacao"] = "AVARIADO"
+
+                        if not campos_status:
+                            st.error(
+                                "O cadastro desse coletor não possui coluna STATUS "
+                                "ou SITUAÇÃO para atualizar. Nenhuma avaria foi gravada."
+                            )
+                        else:
+                            save_record("avariados", payload)
+                            supabase.table("coletores").update(campos_status).eq(
+                                "id", coletor_original["id"]
+                            ).execute()
+                            st.success(
+                                "Avaria registrada. O cadastro principal foi atualizado "
+                                "para AVARIADO e o coletor saiu da lista e da contagem de EM USO."
+                            )
+                            st.rerun()
                 except Exception as e:
                     st.error(f"Erro ao registrar avaria: {e}")
 
