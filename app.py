@@ -561,84 +561,106 @@ def pagina_avariados():
         st.error("A tabela avariados ainda precisa da coluna status. Execute o SQL informado antes de usar esta tela.")
         return
 
-    st.subheader("Registros e situação")
-    mostrar = avarias.copy()
-    show_table(mostrar, AVARIADO_LABELS)
+    status_series = avarias["status"].fillna("EM MANUTENÇÃO").astype(str).str.upper().str.strip()
+    # A lista principal mostra apenas equipamentos ainda em manutenção ou sucata.
+    ativos = avarias[status_series.isin(["EM MANUTENÇÃO", "SUCATA"])].copy()
+    reparados = avarias[status_series.eq("REPARADO")].copy()
 
-    st.markdown("**Atualizar situação do reparo**")
-    opcoes = {
-        f"{r.get('serial', 'SEM SERIAL')} — {r.get('modelo', '')} — {r.get('status', '')} (ID {r.get('id')})": r
-        for _, r in avarias.iterrows()
-    }
-    selecionado = st.selectbox("Selecione a ocorrência", list(opcoes.keys()), key="seleciona_avaria")
-    registro = opcoes[selecionado]
-    status_atual = str(registro.get("status") or "EM MANUTENÇÃO").upper()
-    status_opcoes = ["EM MANUTENÇÃO", "REPARADO", "SUCATA", "REINTEGRADO"]
-    with st.form(f"status_avaria_{registro['id']}"):
-        novo_status = st.selectbox(
-            "Status",
-            status_opcoes,
-            index=status_opcoes.index(status_atual) if status_atual in status_opcoes else 0,
+    st.subheader("Coletores avariados")
+    if ativos.empty:
+        st.info("Não há coletores aguardando manutenção nem registros de sucata.")
+    else:
+        show_table(ativos, AVARIADO_LABELS)
+        st.markdown("**Atualizar situação do reparo**")
+        opcoes = {
+            f"{r.get('serial', 'SEM SERIAL')} — {r.get('modelo', '')} — {r.get('status', '')} (ID {r.get('id')})": r
+            for _, r in ativos.iterrows()
+        }
+        selecionado = st.selectbox("Selecione a ocorrência", list(opcoes.keys()), key="seleciona_avaria")
+        registro = opcoes[selecionado]
+        status_atual = str(registro.get("status") or "EM MANUTENÇÃO").upper().strip()
+        status_opcoes = ["EM MANUTENÇÃO", "REPARADO", "SUCATA"]
+        with st.form(f"status_avaria_{registro['id']}"):
+            novo_status = st.selectbox(
+                "Status",
+                status_opcoes,
+                index=status_opcoes.index(status_atual) if status_atual in status_opcoes else 0,
+            )
+            salvar_status = st.form_submit_button("Salvar status")
+        if salvar_status:
+            try:
+                save_record("avariados", {"status": novo_status}, registro["id"])
+                if novo_status == "REPARADO":
+                    st.success("Coletor marcado como REPARADO. Ele saiu da lista de avariados; o histórico foi mantido.")
+                else:
+                    st.success("Status atualizado. O histórico da avaria foi preservado.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Erro ao atualizar status: {e}")
+
+    # Reparados ficam fora da lista de avariados, mas aguardam reintegração manual.
+    st.divider()
+    st.subheader("Coletores reparados — aguardando retorno ao uso")
+    if reparados.empty:
+        st.info("Não há coletores reparados aguardando reintegração.")
+    else:
+        show_table(reparados, AVARIADO_LABELS)
+        opcoes_reparados = {
+            f"{r.get('serial', 'SEM SERIAL')} — {r.get('modelo', '')} (ID {r.get('id')})": r
+            for _, r in reparados.iterrows()
+        }
+        escolhido_reparado = st.selectbox(
+            "Selecione o coletor reparado para reintegrar",
+            list(opcoes_reparados.keys()),
+            key="seleciona_reparado_reintegracao",
         )
-        salvar_status = st.form_submit_button("Salvar status")
-    if salvar_status:
+        registro = opcoes_reparados[escolhido_reparado]
+        serial_reparado = str(registro.get("serial") or "").strip()
         try:
-            save_record("avariados", {"status": novo_status}, registro["id"])
-            st.success("Status atualizado. O histórico da avaria foi preservado.")
-            st.rerun()
-        except Exception as e:
-            st.error(f"Erro ao atualizar status: {e}")
-
-    # Só permite retorno quando a ocorrência está marcada como reparada.
-    if status_atual == "REPARADO":
-        st.divider()
-        st.subheader("Cadastrar novamente em uso")
-        st.caption("O novo setor e o responsável serão informados manualmente. Nada será reaproveitado automaticamente.")
-        serial = str(registro.get("serial") or "").strip()
-        try:
-            resultado = supabase.table("coletores").select("*").eq("serial", serial).execute()
+            resultado = supabase.table("coletores").select("*").eq("serial", serial_reparado).execute()
             coletores_encontrados = resultado.data or []
         except Exception as e:
             st.error(f"Erro ao localizar o coletor original: {e}")
-            return
+            coletores_encontrados = []
 
         if not coletores_encontrados:
             st.warning("Não encontrei esse serial na tabela Coletores. Confira o número de série e cadastre o equipamento original antes do retorno.")
-            return
+        else:
+            coletor = coletores_encontrados[0]
+            with st.form(f"retorno_coletor_{registro['id']}"):
+                st.text_input("Número de série", value=serial_reparado, disabled=True)
+                novo_setor = st.text_input("NOVO SETOR / GALPÃO")
+                novo_usuario = st.text_input("NOVO USUÁRIO / RESPONSÁVEL")
+                nova_funcao = st.text_input("FUNÇÃO")
+                confirmar = st.form_submit_button("Confirmar retorno para uso", type="primary", use_container_width=True)
 
-        coletor = coletores_encontrados[0]
-        with st.form(f"retorno_coletor_{registro['id']}"):
-            st.text_input("Número de série", value=serial, disabled=True)
-            novo_setor = st.text_input("NOVO SETOR / GALPÃO")
-            novo_usuario = st.text_input("NOVO USUÁRIO / RESPONSÁVEL")
-            nova_funcao = st.text_input("FUNÇÃO")
-            confirmar = st.form_submit_button("Confirmar retorno para uso", type="primary", use_container_width=True)
-
-        if confirmar:
-            if not novo_setor.strip() or not novo_usuario.strip():
-                st.error("Informe manualmente o novo setor e o novo responsável.")
-            else:
-                try:
-                    alteracoes = {}
-                    if "status" in coletor:
-                        alteracoes["status"] = "EM USO"
-                    if "situacao" in coletor:
-                        alteracoes["situacao"] = "EM USO"
-                    if "galpao_setor" in coletor:
-                        alteracoes["galpao_setor"] = novo_setor.strip()
-                    if "usuario_novo" in coletor:
-                        alteracoes["usuario_novo"] = novo_usuario.strip()
-                    if "funcao" in coletor:
-                        alteracoes["funcao"] = nova_funcao.strip()
-                    if not alteracoes:
-                        st.error("Não encontrei no cadastro do coletor os campos de status/situação para reativá-lo.")
-                    else:
-                        supabase.table("coletores").update(alteracoes).eq("id", coletor["id"]).execute()
-                        save_record("avariados", {"status": "REINTEGRADO"}, registro["id"])
-                        st.success("Coletor retornou para uso. O registro da avaria foi mantido.")
-                        st.rerun()
-                except Exception as e:
-                    st.error(f"Erro ao reintegrar coletor: {e}")
+            if confirmar:
+                if not novo_setor.strip() or not novo_usuario.strip():
+                    st.error("Informe manualmente o novo setor e o novo responsável.")
+                else:
+                    try:
+                        alteracoes = {}
+                        if "status" in coletor:
+                            alteracoes["status"] = "EM USO"
+                        if "situacao" in coletor:
+                            alteracoes["situacao"] = "EM USO"
+                        if "galpao_setor" in coletor:
+                            alteracoes["galpao_setor"] = novo_setor.strip()
+                        if "usuario_novo" in coletor:
+                            alteracoes["usuario_novo"] = novo_usuario.strip()
+                        if "funcao" in coletor:
+                            alteracoes["funcao"] = nova_funcao.strip()
+                        if not alteracoes:
+                            st.error("Não encontrei no cadastro do coletor os campos de status/situação para reativá-lo.")
+                        elif not any(campo in alteracoes for campo in ["status", "situacao"]):
+                            st.error("O cadastro original não possui campo status/situação. Não foi possível reativar o coletor.")
+                        else:
+                            supabase.table("coletores").update(alteracoes).eq("id", coletor["id"]).execute()
+                            save_record("avariados", {"status": "REINTEGRADO"}, registro["id"])
+                            st.success("Coletor retornou para uso. O registro da avaria foi mantido no histórico.")
+                            st.rerun()
+                    except Exception as e:
+                        st.error(f"Erro ao reintegrar coletor: {e}")
 
 
 if page == "Dashboard":
@@ -651,7 +673,10 @@ if page == "Dashboard":
 
     em_uso_df = filter_em_uso(coletores, avariados)
     total_em_uso = len(em_uso_df)
-    total_avariados = len(avariados)
+    if not avariados.empty and "status" in avariados.columns:
+        total_avariados = int(avariados["status"].fillna("EM MANUTENÇÃO").astype(str).str.upper().str.strip().isin(["EM MANUTENÇÃO", "SUCATA"]).sum())
+    else:
+        total_avariados = len(avariados)
 
     total_modelos = 0
     if not modelos.empty and "quantidade" in modelos.columns:
