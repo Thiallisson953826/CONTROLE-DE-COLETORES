@@ -638,22 +638,37 @@ def collector_form(existing=None, key_prefix="new"):
                     for registro_existente in registros_existentes:
                         serial_existente = str(registro_existente.get("serial") or "").strip().upper()
                         if serial_existente == serial_chave:
-                            status_existente = str(
-                                registro_existente.get("situacao") or registro_existente.get("status") or ""
-                            ).strip().upper()
-                            if status_existente == "CONTROLE DE ESTOQUE":
+                            situacao_existente = str(registro_existente.get("situacao") or "").strip().upper()
+                            status_existente = str(registro_existente.get("status") or "").strip().upper()
+                            status_registro = {situacao_existente, status_existente}
+
+                            if "CONTROLE DE ESTOQUE" in status_registro:
                                 id_destino = registro_existente.get("id")
                                 retornando_do_estoque = True
                                 values["situacao"] = "EM USO"
                                 values["status"] = "EM USO"
+                                break
+                            elif "BAIXADO" in status_registro:
+                                # Mantém o registro antigo no histórico e permite
+                                # cadastrar uma nova ocorrência do mesmo equipamento.
+                                continue
                             else:
                                 st.error("Esse serial já está cadastrado em outro coletor.")
                                 return
-                            break
 
                 for registro_existente in registros_existentes:
                     if id_destino is not None and str(registro_existente.get("id")) == str(id_destino):
                         continue
+
+                    situacao_existente = str(registro_existente.get("situacao") or "").strip().upper()
+                    status_existente = str(registro_existente.get("status") or "").strip().upper()
+                    status_registro = {situacao_existente, status_existente}
+
+                    # Registros baixados permanecem no banco, mas não bloqueiam
+                    # o reaproveitamento do serial nem do número do coletor.
+                    if "BAIXADO" in status_registro:
+                        continue
+
                     serial_existente = str(registro_existente.get("serial") or "").strip().upper()
                     numero_existente = str(registro_existente.get("numero_coletor") or "").strip()
                     if serial_existente and serial_existente == serial_chave:
