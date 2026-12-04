@@ -512,7 +512,10 @@ def collector_form(existing=None, key_prefix="new"):
     )
 
     situacao_opcoes = ["CADASTRADO", "EM USO", "AVARIADO", "BAIXADO"]
-    situacao_atual = str(existing.get("situacao") or "CADASTRADO").upper()
+    # Para registros antigos sem situação, manter o comportamento anterior: EM USO.
+    # CADASTRADO fica reservado aos equipamentos novos ainda sem responsável/setor.
+    situacao_padrao = "CADASTRADO" if is_new else "EM USO"
+    situacao_atual = str(existing.get("situacao") or situacao_padrao).upper()
     situacao = c2.selectbox(
         "SITUAÇÃO",
         situacao_opcoes,
@@ -775,25 +778,6 @@ def pagina_cadastro_ferramentas():
             except Exception as e:
                 st.error(f"Não foi possível cadastrar o equipamento: {e}")
 
-    st.divider()
-    st.subheader("Equipamentos cadastrados")
-    equipamentos = fetch("coletores")
-    if equipamentos.empty:
-        st.info("Nenhum equipamento cadastrado.")
-    else:
-        colunas = [
-            c for c in ["serial", "modelo", "fabricante", "numero_coletor"]
-            if c in equipamentos.columns
-        ]
-        tabela = equipamentos[colunas].rename(
-            columns={
-                "serial": "SERIAL",
-                "modelo": "MODELO",
-                "fabricante": "FABRICANTE",
-                "numero_coletor": "NÚMERO DO COLETOR",
-            }
-        )
-        st.dataframe(tabela, use_container_width=True, hide_index=True)
 
 
 def generic_crud(
@@ -1398,8 +1382,10 @@ elif page == "Cadastro de Ferramentas":
 elif page == "Coletores":
     st.title("Coletores")
     st.caption(
-        "Gestão operacional dos equipamentos. Aqui você atribui usuário, matrícula, "
-        "função, setor, PDV e finalidade aos equipamentos cadastrados."
+        "Aqui permanecem todos os coletores que já estavam cadastrados. "
+        "Use esta aba para consultar, atribuir responsável, matrícula, função, "
+        "setor, PDV e finalidade, ou editar os registros existentes. "
+        "Equipamentos novos devem ser incluídos em Cadastro de Ferramentas."
     )
 
     df = fetch("coletores")
@@ -1477,8 +1463,8 @@ elif page == "Coletores":
             )
     else:
         st.info(
-            "Nenhum equipamento cadastrado. Acesse Cadastro de Ferramentas "
-            "para incluir um equipamento novo."
+            "Não há equipamentos cadastrados nesta tabela. Os equipamentos novos "
+            "devem ser incluídos pela aba Cadastro de Ferramentas."
         )
 
 
