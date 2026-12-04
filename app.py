@@ -140,6 +140,12 @@ SERIAIS_POR_MODELO = {
 }
 SERIAL_MODELO = {serial: modelo for modelo, seriais in SERIAIS_POR_MODELO.items() for serial in seriais}
 
+# Os 50 seriais MOV FEST foram vinculados aos números patrimoniais informados.
+SERIAL_NUMERO_COLETOR = {
+    serial: str(numero)
+    for numero, serial in enumerate(SERIAIS_POR_MODELO["MOV FEST"], start=1)
+}
+
 # Relação de usuários e matrículas fornecida para preenchimento automático.
 USUARIOS_MATRICULAS = {
     "TDC - GOMES EST": "322180", "TDC - THIALLISS": "898478", "TDC - CLODOMIR": "398225",
@@ -322,11 +328,15 @@ def sincronizar_matricula(usuario_key, matricula_key):
     st.session_state[matricula_key] = USUARIOS_MATRICULAS.get(usuario_atual, "")
 
 
-def atualizar_dados_pelo_serial(serial_key, modelo_key, fabricante_key):
+def atualizar_dados_pelo_serial(serial_key, modelo_key, fabricante_key, numero_key=None):
     serial_atual = str(st.session_state.get(serial_key, "")).strip().upper()
     modelo = SERIAL_MODELO.get(serial_atual, "")
     st.session_state[modelo_key] = modelo
     st.session_state[fabricante_key] = modelo
+    if numero_key:
+        # Ao trocar o serial, atualiza o número correspondente ou limpa o campo
+        # quando se trata de um serial fora da lista fixa.
+        st.session_state[numero_key] = SERIAL_NUMERO_COLETOR.get(serial_atual, "")
 
 
 def atualizar_modelo_pelo_serial(serial_key, modelo_key):
@@ -343,7 +353,7 @@ def lista_seriais_cadastrados():
     return sorted(seriais)
 
 
-def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=False, modelo_key=None, fabricante_key=None):
+def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=False, modelo_key=None, fabricante_key=None, numero_key=None):
     local = coluna if coluna is not None else st
     opcoes_key = f"{key_prefix}_seriais_opcoes"
     if opcoes_key not in st.session_state:
@@ -358,7 +368,7 @@ def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=Fal
         if fabricante_key:
             kwargs = {
                 "on_change": atualizar_dados_pelo_serial,
-                "args": (key, modelo_key or f"{key_prefix}_modelo_select", fabricante_key),
+                "args": (key, modelo_key or f"{key_prefix}_modelo_select", fabricante_key, numero_key),
             }
         else:
             kwargs = {"on_change": atualizar_modelo_pelo_serial, "args": (key, modelo_key or f"{key_prefix}_modelo_select")}
@@ -369,6 +379,8 @@ def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=Fal
             if novo and novo not in st.session_state[opcoes_key]:
                 st.session_state[opcoes_key].append(novo)
             st.session_state[key] = novo
+            if numero_key:
+                st.session_state[numero_key] = ""
             st.rerun()
         return novo
     return escolhido
@@ -415,6 +427,7 @@ def collector_form(existing=None, key_prefix="new"):
         "SERIAL", key_prefix, c1, serial_default,
         modelo_key=f"{key_prefix}_modelo_select",
         fabricante_key=f"{key_prefix}_fabricante_select",
+        numero_key=f"{key_prefix}_numero_coletor",
     )
 
     situacao_opcoes = ["EM USO", "AVARIADO", "BAIXADO"]
@@ -473,7 +486,21 @@ def collector_form(existing=None, key_prefix="new"):
         c3.info(f"Fabricante identificado pelo serial: {fabricante}")
 
     c1, c2, c3 = st.columns(3)
-    numero = c1.text_input("NÚMERO DO COLETOR", value=str(existing.get("numero_coletor") or ""), key=f"{key_prefix}_numero_coletor")
+    numero_key = f"{key_prefix}_numero_coletor"
+    numero_vinculado = SERIAL_NUMERO_COLETOR.get(serial.strip().upper(), "")
+    numero_default = numero_vinculado or str(existing.get("numero_coletor") or "")
+    if numero_key not in st.session_state:
+        st.session_state[numero_key] = numero_default
+    elif numero_vinculado:
+        # Para os 50 seriais da lista, o número oficial não pode ser alterado manualmente.
+        st.session_state[numero_key] = numero_vinculado
+    numero = c1.text_input(
+        "NÚMERO DO COLETOR",
+        key=numero_key,
+        disabled=bool(numero_vinculado),
+        help="Preenchido automaticamente pelo serial para os 50 coletores mapeados."
+        if numero_vinculado else "Informe o número patrimonial do coletor.",
+    )
     fornecedor = c2.text_input("FORNECEDOR", value=str(existing.get("fornecedor") or ""), key=f"{key_prefix}_fornecedor")
     raw_date = existing.get("data_compra")
     try:
@@ -497,7 +524,7 @@ def collector_form(existing=None, key_prefix="new"):
             "matricula": matricula.strip(), "usuario_antigo": usuario_antigo.strip() or None,
             "funcao": funcao, "galpao_setor": setor.strip(),
             "pdv": pdv.strip().upper(), "modelo": modelo, "fabricante": fabricante.strip(),
-            "numero_coletor": numero.strip(), "finalidade": finalidade,
+            "numero_coletor": SERIAL_NUMERO_COLETOR.get(serial.strip().upper(), numero.strip()), "finalidade": finalidade,
             "fornecedor": fornecedor.strip(), "data_compra": compra.isoformat(),
             "nota_fiscal": nota.strip(), "status": situacao, "detalhes": detalhes.strip(),
         }
@@ -512,10 +539,22 @@ def collector_form(existing=None, key_prefix="new"):
                 values["modelo"] = modelo_identificado
                 values["fabricante"] = modelo_identificado
             try:
-                if is_new:
-                    duplicado = supabase.table("coletores").select("id").eq("serial", values["serial"]).execute()
-                    if duplicado.data:
-                        st.error("Esse serial já está cadastrado. Abra o registro existente na opção de edição, em vez de cadastrar novamente.")
+                registros_existentes = (
+                    supabase.table("coletores")
+                    .select("id, serial, numero_coletor")
+                    .execute()
+                ).data or []
+                id_atual = existing.get("id")
+                for registro_existente in registros_existentes:
+                    if id_atual is not None and str(registro_existente.get("id")) == str(id_atual):
+                        continue
+                    serial_existente = str(registro_existente.get("serial") or "").strip().upper()
+                    numero_existente = str(registro_existente.get("numero_coletor") or "").strip()
+                    if serial_existente and serial_existente == values["serial"].upper():
+                        st.error("Esse serial já está cadastrado em outro coletor.")
+                        return
+                    if values["numero_coletor"] and numero_existente == values["numero_coletor"]:
+                        st.error("Esse número de coletor já está vinculado a outro equipamento.")
                         return
                 save_record("coletores", values, existing.get("id"))
                 st.success("Coletor salvo com sucesso.")
