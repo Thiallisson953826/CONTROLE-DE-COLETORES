@@ -793,6 +793,61 @@ def pagina_cadastro_ferramentas():
             except Exception as e:
                 st.error(f"Não foi possível cadastrar o equipamento: {e}")
 
+    st.divider()
+    st.subheader("Equipamentos cadastrados")
+    equipamentos_df = fetch("coletores")
+    if equipamentos_df.empty:
+        st.info("Nenhum equipamento cadastrado.")
+    else:
+        # Exibe os equipamentos antigos e os cadastrados por esta aba.
+        show_table(equipamentos_df, COLLECTOR_LABELS)
+        seriais = equipamentos_df["serial"].fillna("").astype(str).str.strip()
+        opcoes = sorted([v for v in seriais.unique().tolist() if v])
+        if opcoes:
+            serial_excluir = st.selectbox(
+                "Selecione o SERIAL do equipamento que deseja excluir",
+                opcoes,
+                key="cadastro_ferramentas_serial_excluir",
+            )
+            if st.button(
+                "EXCLUIR EQUIPAMENTO SELECIONADO",
+                type="secondary",
+                use_container_width=True,
+                key="cadastro_ferramentas_excluir_serial",
+            ):
+                registros = equipamentos_df[
+                    equipamentos_df["serial"].fillna("").astype(str).str.strip().str.upper()
+                    == serial_excluir.strip().upper()
+                ]
+                if registros.empty:
+                    st.error("Não foi possível localizar o equipamento selecionado.")
+                else:
+                    st.session_state["confirmar_exclusao_cadastro_ferramentas"] = serial_excluir
+                    st.rerun()
+
+            serial_pendente = st.session_state.get("confirmar_exclusao_cadastro_ferramentas")
+            if serial_pendente:
+                st.warning(
+                    f"Confirma excluir o equipamento de serial {serial_pendente}? "
+                    "O registro será removido da tabela Coletores."
+                )
+                confirmar, cancelar = st.columns(2)
+                if confirmar.button("SIM, EXCLUIR", type="primary", key="confirmar_exclusao_ferramenta"):
+                    try:
+                        registros = equipamentos_df[
+                            equipamentos_df["serial"].fillna("").astype(str).str.strip().str.upper()
+                            == str(serial_pendente).strip().upper()
+                        ]
+                        for _, registro in registros.iterrows():
+                            delete_record("coletores", registro["id"])
+                        st.session_state.pop("confirmar_exclusao_cadastro_ferramentas", None)
+                        st.success("Equipamento excluído.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Erro ao excluir equipamento: {e}")
+                if cancelar.button("CANCELAR", key="cancelar_exclusao_ferramenta"):
+                    st.session_state.pop("confirmar_exclusao_cadastro_ferramentas", None)
+                    st.rerun()
 
 
 def generic_crud(
@@ -1420,64 +1475,24 @@ elif page == "Coletores":
             filtered = filtered[mask]
 
         show_table(filtered, COLLECTOR_LABELS)
-        st.markdown("**Editar dados operacionais ou excluir equipamento**")
+        st.markdown("**Editar dados operacionais do equipamento selecionado**")
 
         choices = {
             f"{row.get('serial')} — {row.get('modelo')} ({row.get('id')})": row
             for _, row in df.iterrows()
         }
-
-        c_select, c_delete = st.columns([5, 1])
-        with c_select:
-            chosen = st.selectbox(
-                "Selecione o equipamento",
-                list(choices.keys()),
-                key="seleciona_coletor_gerenciar",
-            )
+        chosen = st.selectbox(
+            "Selecione o equipamento",
+            list(choices.keys()),
+            key="seleciona_coletor_gerenciar",
+        )
         selected = choices[chosen]
 
-        with c_delete:
-            st.write("")
-            st.write("")
-            if st.button(
-                "EXCLUIR",
-                key=f"solicitar_exclusao_coletor_{selected['id']}",
-                use_container_width=True,
-            ):
-                st.session_state["confirmar_exclusao_coletor"] = str(selected["id"])
-
-        if st.session_state.get("confirmar_exclusao_coletor") == str(selected["id"]):
-            st.warning(
-                f"Confirma a exclusão do equipamento {selected.get('serial')}? "
-                "Essa ação remove o cadastro da tabela Coletores."
+        with st.expander("Editar dados operacionais do equipamento selecionado"):
+            collector_form(
+                selected,
+                key_prefix=f"edit_{selected['id']}",
             )
-            c_yes, c_no = st.columns(2)
-            if c_yes.button(
-                "SIM, EXCLUIR",
-                type="primary",
-                key=f"confirmar_exclusao_coletor_{selected['id']}",
-            ):
-                try:
-                    delete_record("coletores", selected["id"])
-                    st.session_state.pop("confirmar_exclusao_coletor", None)
-                    st.success("Equipamento excluído.")
-                    st.rerun()
-                except Exception as e:
-                    st.error(f"Erro ao excluir: {e}")
-            if c_no.button(
-                "CANCELAR",
-                key=f"cancelar_exclusao_coletor_{selected['id']}",
-            ):
-                st.session_state.pop("confirmar_exclusao_coletor", None)
-                st.rerun()
-
-        st.divider()
-        st.subheader("Dados do coletor selecionado")
-        st.caption("Os campos abaixo ficam sempre visíveis. Altere os dados e clique em ATUALIZAR COLETOR.")
-        collector_form(
-            selected,
-            key_prefix=f"edit_{selected['id']}",
-        )
     else:
         st.info(
             "Não há equipamentos cadastrados nesta tabela. Os equipamentos novos "
