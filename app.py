@@ -263,29 +263,29 @@ USUARIOS_MATRICULAS = {
 
 
 def fetch(table):
-    """Busca todos os registros, paginando para não parar no limite padrão do Supabase."""
+    """Busca os registros mantendo a ordenação usada pela versão anterior."""
     try:
         registros = []
         inicio = 0
         tamanho_pagina = 1000
 
         while True:
-            resultado = (
+            consulta = (
                 supabase.table(table)
                 .select("*")
+                .order("created_at", desc=True)
                 .range(inicio, inicio + tamanho_pagina - 1)
-                .execute()
             )
+            resultado = consulta.execute()
             pagina = resultado.data or []
             registros.extend(pagina)
+
             if len(pagina) < tamanho_pagina:
                 break
+
             inicio += tamanho_pagina
 
-        df = pd.DataFrame(registros)
-        if not df.empty and "created_at" in df.columns:
-            df = df.sort_values("created_at", ascending=False, na_position="last")
-        return df.reset_index(drop=True)
+        return pd.DataFrame(registros)
     except Exception as e:
         st.error(f"Erro ao consultar {table}: {e}")
         return pd.DataFrame()
