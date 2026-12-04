@@ -378,7 +378,7 @@ def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=Fal
         else:
             kwargs = {"on_change": atualizar_modelo_pelo_serial, "args": (key, modelo_key or f"{key_prefix}_modelo_select")}
 
-    linha = local.columns([6, 1, 1])
+    linha = local.columns([8, 0.6])
     escolhido = linha[0].selectbox(
         label, opcoes,
         index=opcoes.index(atual.upper()) if atual and atual.upper() in opcoes else 0,
@@ -387,14 +387,15 @@ def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=Fal
     add_key = f"{key_prefix}_serial_show_add"
     del_key = f"{key_prefix}_serial_show_delete"
     if not dentro_formulario:
-        if linha[1].button("＋", key=f"{key_prefix}_serial_add_toggle", help="Adicionar serial"):
-            st.session_state[add_key] = not st.session_state.get(add_key, False)
-            st.session_state[del_key] = False
-            st.rerun()
-        if linha[2].button("−", key=f"{key_prefix}_serial_del_toggle", help="Excluir serial personalizado"):
-            st.session_state[del_key] = not st.session_state.get(del_key, False)
-            st.session_state[add_key] = False
-            st.rerun()
+        with linha[1].popover("⋮", help="Gerenciar seriais"):
+            if st.button("Adicionar", key=f"{key_prefix}_serial_add_toggle"):
+                st.session_state[add_key] = not st.session_state.get(add_key, False)
+                st.session_state[del_key] = False
+                st.rerun()
+            if st.button("Excluir", key=f"{key_prefix}_serial_del_toggle"):
+                st.session_state[del_key] = not st.session_state.get(del_key, False)
+                st.session_state[add_key] = False
+                st.rerun()
 
     if st.session_state.get(add_key, False):
         c_add, c_btn = local.columns([4, 1])
@@ -441,7 +442,7 @@ def campo_usuario(label, key_prefix, coluna=None, atual="", dentro_formulario=Fa
     pending_key = f"{select_key}_pending"
     if pending_key in st.session_state:
         st.session_state[select_key] = st.session_state.pop(pending_key)
-    linha = local.columns([6, 1, 1])
+    linha = local.columns([8, 0.6])
     escolhido = linha[0].selectbox(
         label, opcoes, index=opcoes.index(atual) if atual in opcoes else 0,
         key=select_key,
@@ -451,14 +452,15 @@ def campo_usuario(label, key_prefix, coluna=None, atual="", dentro_formulario=Fa
     add_key = f"{key_prefix}_usuario_show_add"
     del_key = f"{key_prefix}_usuario_show_delete"
     if not dentro_formulario:
-        if linha[1].button("＋", key=f"{key_prefix}_usuario_add_toggle", help="Adicionar usuário"):
-            st.session_state[add_key] = not st.session_state.get(add_key, False)
-            st.session_state[del_key] = False
-            st.rerun()
-        if linha[2].button("−", key=f"{key_prefix}_usuario_del_toggle", help="Excluir usuário personalizado"):
-            st.session_state[del_key] = not st.session_state.get(del_key, False)
-            st.session_state[add_key] = False
-            st.rerun()
+        with linha[1].popover("⋮", help="Gerenciar usuários"):
+            if st.button("Adicionar", key=f"{key_prefix}_usuario_add_toggle"):
+                st.session_state[add_key] = not st.session_state.get(add_key, False)
+                st.session_state[del_key] = False
+                st.rerun()
+            if st.button("Excluir", key=f"{key_prefix}_usuario_del_toggle"):
+                st.session_state[del_key] = not st.session_state.get(del_key, False)
+                st.session_state[add_key] = False
+                st.rerun()
 
     if st.session_state.get(add_key, False):
         c_add, c_btn = local.columns([4, 1])
@@ -539,7 +541,7 @@ def collector_form(existing=None, key_prefix="new"):
         pending_key = f"{select_key}_pending"
         if pending_key in st.session_state:
             st.session_state[select_key] = st.session_state.pop(pending_key)
-        linha = col.columns([6, 1, 1])
+        linha = col.columns([8, 0.6])
         chosen = linha[0].selectbox(
             label, opts,
             index=opts.index(current) if current in opts else 0,
@@ -547,14 +549,15 @@ def collector_form(existing=None, key_prefix="new"):
         )
         add_key = f"{key_prefix}_{field}_show_add"
         del_key = f"{key_prefix}_{field}_show_delete"
-        if linha[1].button("＋", key=f"{key_prefix}_{field}_add_toggle", help=f"Adicionar {label.lower()}"):
-            st.session_state[add_key] = not st.session_state.get(add_key, False)
-            st.session_state[del_key] = False
-            st.rerun()
-        if linha[2].button("−", key=f"{key_prefix}_{field}_del_toggle", help=f"Excluir {label.lower()} personalizada"):
-            st.session_state[del_key] = not st.session_state.get(del_key, False)
-            st.session_state[add_key] = False
-            st.rerun()
+        with linha[1].popover("⋮", help=f"Gerenciar {label.lower()}"):
+            if st.button("Adicionar", key=f"{key_prefix}_{field}_add_toggle"):
+                st.session_state[add_key] = not st.session_state.get(add_key, False)
+                st.session_state[del_key] = False
+                st.rerun()
+            if st.button("Excluir", key=f"{key_prefix}_{field}_del_toggle"):
+                st.session_state[del_key] = not st.session_state.get(del_key, False)
+                st.session_state[add_key] = False
+                st.rerun()
 
         if st.session_state.get(add_key, False):
             c_add, c_btn = col.columns([4, 1])
