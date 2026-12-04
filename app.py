@@ -1325,10 +1325,22 @@ elif page == "Coletores":
     st.subheader("Coletores cadastrados")
 
     if not df.empty:
+        # Exclusão lógica: os registros BAIXADOS permanecem no Supabase,
+        # mas ficam ocultos da lista operacional por padrão.
+        status_situacao = df.get("situacao", pd.Series("", index=df.index)).fillna("").astype(str).str.upper().str.strip()
+        status_alternativo = df.get("status", pd.Series("", index=df.index)).fillna("").astype(str).str.upper().str.strip()
+        baixados_mask = status_situacao.eq("BAIXADO") | status_alternativo.eq("BAIXADO")
+        mostrar_baixados = st.checkbox(
+            "Mostrar também registros baixados (mantidos no banco)",
+            value=False,
+            key="mostrar_coletores_baixados",
+        )
+        df_visivel = df if mostrar_baixados else df[~baixados_mask].copy()
+
         q = st.text_input(
             "Pesquisar por serial, usuário, modelo, setor ou status"
         )
-        filtered = df
+        filtered = df_visivel
 
         if q:
             mask = filtered.astype(str).apply(
@@ -1343,33 +1355,43 @@ elif page == "Coletores":
         show_table(filtered, COLLECTOR_LABELS)
         st.markdown("**Editar ou excluir coletor**")
 
+        # Não oferece edição/exclusão operacional para baixados, a menos que
+        # o usuário habilite a visualização histórica acima.
+        df_gerenciar = df_visivel
         choices = {
             f"{row.get('serial')} — {row.get('modelo')} ({row.get('id')})": row
-            for _, row in df.iterrows()
+            for _, row in df_gerenciar.iterrows()
         }
 
-        chosen = st.selectbox(
-            "Selecione o coletor",
-            list(choices.keys()),
-        )
-        selected = choices[chosen]
-
-        with st.expander("Editar coletor selecionado"):
-            collector_form(
-                selected,
-                key_prefix=f"edit_{selected['id']}",
+        if choices:
+            chosen = st.selectbox(
+                "Selecione o coletor",
+                list(choices.keys()),
             )
+            selected = choices[chosen]
 
-            if st.button(
-                "Excluir coletor selecionado",
-                key=f"delete_col_{selected['id']}",
-            ):
-                try:
-                    delete_record("coletores", selected["id"])
-                    st.success("Coletor excluído.")
-                    st.rerun()
-                except Exception as e:
-                    st.error(f"Erro ao excluir: {e}")
+            with st.expander("Editar coletor selecionado"):
+                collector_form(
+                    selected,
+                    key_prefix=f"edit_{selected['id']}",
+                )
+
+                if st.button(
+                    "Excluir coletor selecionado",
+                    key=f"delete_col_{selected['id']}",
+                ):
+                    try:
+                        # Exclusão lógica: preserva o histórico no banco de dados.
+                        supabase.table("coletores").update({
+                            "situacao": "BAIXADO",
+                            "status": "BAIXADO",
+                        }).eq("id", selected["id"]).execute()
+                        st.success("Coletor marcado como BAIXADO. O registro foi mantido no banco de dados.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Erro ao baixar coletor: {e}")
+        else:
+            st.info("Não há coletores ativos nesta lista. Os registros baixados continuam guardados no banco de dados.")
     else:
         st.info("Nenhum coletor cadastrado.")
 
