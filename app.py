@@ -40,6 +40,7 @@ page = st.sidebar.radio(
     "NAVEGAÇÃO",
     [
         "Dashboard",
+        "Cadastro de equipamentos",
         "Coletores",
         "Quantidade por PDV",
         "Quantidade por Modelo",
@@ -512,7 +513,7 @@ def collector_form(existing=None, key_prefix="new"):
         numero_key=f"{key_prefix}_numero_coletor",
     )
 
-    situacao_opcoes = ["EM USO", "AVARIADO", "BAIXADO"]
+    situacao_opcoes = ["DISPONÍVEL", "EM USO", "AVARIADO", "BAIXADO"]
     situacao = c2.selectbox("SITUAÇÃO", situacao_opcoes,
         index=situacao_opcoes.index(str(existing.get("situacao") or "EM USO").upper())
         if str(existing.get("situacao") or "EM USO").upper() in situacao_opcoes else 0,
@@ -671,11 +672,14 @@ def collector_form(existing=None, key_prefix="new"):
                         continue
                     serial_existente = str(registro_existente.get("serial") or "").strip().upper()
                     numero_existente = str(registro_existente.get("numero_coletor") or "").strip()
+                    modelo_existente = str(registro_existente.get("modelo") or "").strip().upper()
                     if serial_existente and serial_existente == values["serial"].upper():
                         st.error("Esse serial já está cadastrado em outro coletor.")
                         return
-                    if values["numero_coletor"] and numero_existente == values["numero_coletor"]:
-                        st.error("Esse número de coletor já está vinculado a outro equipamento.")
+                    # A numeração se repete entre fabricantes/modelos; a unicidade é por modelo.
+                    if (values["numero_coletor"] and numero_existente == values["numero_coletor"]
+                            and modelo_existente == str(values.get("modelo") or "").strip().upper()):
+                        st.error("Esse número já está vinculado a outro equipamento do mesmo modelo.")
                         return
                 save_record("coletores", values, existing.get("id"))
                 st.success("Coletor salvo com sucesso.")
@@ -1130,6 +1134,91 @@ def pagina_avariados():
                         st.error(f"Erro ao reintegrar coletor: {e}")
 
 
+def atualizar_mestre_serial(prefixo):
+    serial = str(st.session_state.get(f"{prefixo}_serial", "")).strip().upper()
+    modelo = SERIAL_MODELO.get(serial, "")
+    numero = SERIAL_NUMERO_COLETOR.get(serial, "")
+    st.session_state[f"{prefixo}_modelo"] = modelo
+    st.session_state[f"{prefixo}_fabricante"] = modelo
+    st.session_state[f"{prefixo}_numero"] = numero
+
+
+if page == "Cadastro de equipamentos":
+    st.title("Cadastro de equipamentos")
+    st.caption("Cadastre o equipamento uma única vez. O serial, modelo, fabricante e número ficam vinculados e o equipamento passa a aparecer automaticamente na aba Coletores.")
+
+    st.subheader("Novo equipamento")
+    st.info("Nesta aba são cadastrados somente os dados patrimoniais vinculados ao serial. A atribuição de usuário, setor, função e situação operacional é feita depois, na aba Coletores.")
+
+    prefix = "cadastro_equipamento"
+    if st.session_state.pop(f"{prefix}_limpar_campos", False):
+        for campo in ("serial", "modelo", "fabricante", "numero"):
+            st.session_state[f"{prefix}_{campo}"] = ""
+    if f"{prefix}_serial" not in st.session_state:
+        st.session_state[f"{prefix}_serial"] = ""
+    c1, c2, c3, c4 = st.columns([2, 1.2, 1.2, 1])
+    serial_novo = c1.text_input("SERIAL", key=f"{prefix}_serial", on_change=atualizar_mestre_serial, args=(prefix,)).strip().upper()
+    serial_fixo = serial_novo in SERIAL_MODELO
+    modelo_novo = c2.text_input("MODELO", key=f"{prefix}_modelo", disabled=serial_fixo)
+    fabricante_novo = c3.text_input("FABRICANTE", key=f"{prefix}_fabricante", disabled=serial_fixo)
+    numero_novo = c4.text_input("NÚMERO DO COLETOR", key=f"{prefix}_numero", disabled=serial_fixo)
+
+    if serial_novo:
+        if serial_fixo:
+            st.caption("Modelo, fabricante e número identificados automaticamente pelo serial cadastrado.")
+        else:
+            st.caption("Serial novo: informe o modelo, fabricante e número patrimonial para criar o vínculo.")
+
+    if st.button("CADASTRAR EQUIPAMENTO", type="primary", use_container_width=True, key="salvar_novo_equipamento"):
+        if not serial_novo or not modelo_novo.strip() or not fabricante_novo.strip() or not numero_novo.strip():
+            st.error("Preencha serial, modelo, fabricante e número do coletor.")
+        else:
+            registros_atuais = supabase.table("coletores").select("id, serial, modelo, numero_coletor").execute().data or []
+            serial_duplicado = any(str(r.get("serial") or "").strip().upper() == serial_novo for r in registros_atuais)
+            numero_duplicado = any(
+                str(r.get("numero_coletor") or "").strip() == numero_novo.strip()
+                and str(r.get("modelo") or "").strip().upper() == modelo_novo.strip().upper()
+                for r in registros_atuais
+            )
+            if serial_duplicado:
+                st.error("Esse serial já está cadastrado. Localize o equipamento na aba Coletores.")
+            elif numero_duplicado:
+                st.error("Esse número já está vinculado a outro equipamento do mesmo modelo.")
+            else:
+                novo_equipamento = {
+                    "serial": serial_novo,
+                    "modelo": modelo_novo.strip().upper(),
+                    "fabricante": fabricante_novo.strip().upper(),
+                    "numero_coletor": numero_novo.strip(),
+                    "situacao": "DISPONÍVEL",
+                    "status": "DISPONÍVEL",
+                    "usuario_novo": "",
+                    "matricula": "",
+                    "usuario_antigo": None,
+                    "funcao": "",
+                    "galpao_setor": "",
+                    "pdv": "",
+                    "finalidade": "",
+                    "fornecedor": "",
+                    "nota_fiscal": "",
+                    "detalhes": "",
+                }
+                try:
+                    save_record("coletores", novo_equipamento)
+                    st.success("Equipamento cadastrado e vinculado ao serial. Ele já está disponível na aba Coletores.")
+                    st.session_state[f"{prefix}_limpar_campos"] = True
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Não foi possível cadastrar o equipamento: {e}")
+
+    equipamentos = fetch("coletores")
+    if not equipamentos.empty:
+        st.divider()
+        st.subheader("Equipamentos cadastrados")
+        resumo_cols = [c for c in ["serial", "modelo", "fabricante", "numero_coletor", "situacao"] if c in equipamentos.columns]
+        st.dataframe(equipamentos[resumo_cols].rename(columns=COLLECTOR_LABELS), use_container_width=True, hide_index=True)
+
+
 if page == "Dashboard":
     st.title("Dashboard • Controle de Coletores")
 
@@ -1281,66 +1370,54 @@ if page == "Dashboard":
 
 elif page == "Coletores":
     st.title("Coletores")
-    st.caption(
-        "Cadastro patrimonial dos equipamentos. "
-        "Cadastro com seleção de função, modelo, finalidade e responsável."
-    )
-
-    with st.expander("➕ Cadastrar novo coletor", expanded=True):
-        collector_form()
+    st.caption("Gestão operacional dos equipamentos já cadastrados. Selecione o serial para editar ou excluir o registro.")
 
     df = fetch("coletores")
-    st.subheader("Coletores cadastrados")
-
     if not df.empty:
-        q = st.text_input(
-            "Pesquisar por serial, usuário, modelo, setor ou status"
-        )
-        filtered = df
+        busca = st.text_input("Pesquisar por serial, usuário, modelo, setor ou status", key="busca_coletores")
+        filtrado = df.copy()
+        if busca:
+            mask = filtrado.astype(str).apply(lambda col: col.str.contains(busca, case=False, na=False)).any(axis=1)
+            filtrado = filtrado[mask]
 
-        if q:
-            mask = filtered.astype(str).apply(
-                lambda col: col.str.contains(
-                    q,
-                    case=False,
-                    na=False,
-                )
-            ).any(axis=1)
-            filtered = filtered[mask]
+        if not filtrado.empty:
+            opcoes = {
+                f"{row.get('serial') or 'SEM SERIAL'} — {row.get('modelo') or 'SEM MODELO'} (Nº {row.get('numero_coletor') or '-'})": row
+                for _, row in filtrado.iterrows()
+            }
+            cabecalho_selecao, cabecalho_excluir = st.columns([5, 1])
+            selecionado_label = cabecalho_selecao.selectbox("SELECIONE O EQUIPAMENTO PELO SERIAL", list(opcoes.keys()), key="coletor_selecionado_gerenciar")
+            selecionado = opcoes[selecionado_label]
+            confirmar_exclusao = cabecalho_excluir.button("EXCLUIR", type="secondary", use_container_width=True, key=f"excluir_coletor_topo_{selecionado.get('id')}")
+            if confirmar_exclusao:
+                st.session_state["confirmar_exclusao_coletor_id"] = selecionado.get("id")
+                st.session_state["confirmar_exclusao_coletor_serial"] = selecionado.get("serial")
 
-        show_table(filtered, COLLECTOR_LABELS)
-        st.markdown("**Editar ou excluir coletor**")
-
-        choices = {
-            f"{row.get('serial')} — {row.get('modelo')} ({row.get('id')})": row
-            for _, row in df.iterrows()
-        }
-
-        chosen = st.selectbox(
-            "Selecione o coletor",
-            list(choices.keys()),
-        )
-        selected = choices[chosen]
-
-        with st.expander("Editar coletor selecionado"):
-            collector_form(
-                selected,
-                key_prefix=f"edit_{selected['id']}",
-            )
-
-            if st.button(
-                "Excluir coletor selecionado",
-                key=f"delete_col_{selected['id']}",
-            ):
-                try:
-                    delete_record("coletores", selected["id"])
-                    st.success("Coletor excluído.")
+            if st.session_state.get("confirmar_exclusao_coletor_id") == selecionado.get("id"):
+                st.warning(f"Confirma excluir o equipamento {selecionado.get('serial')}? Essa ação remove o cadastro da tabela Coletores.")
+                conf1, conf2 = st.columns(2)
+                if conf1.button("SIM, EXCLUIR", type="primary", key=f"confirmar_excluir_{selecionado.get('id')}"):
+                    try:
+                        delete_record("coletores", selecionado.get("id"))
+                        st.session_state.pop("confirmar_exclusao_coletor_id", None)
+                        st.session_state.pop("confirmar_exclusao_coletor_serial", None)
+                        st.success("Equipamento excluído.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Erro ao excluir: {e}")
+                if conf2.button("CANCELAR", key=f"cancelar_excluir_{selecionado.get('id')}"):
+                    st.session_state.pop("confirmar_exclusao_coletor_id", None)
+                    st.session_state.pop("confirmar_exclusao_coletor_serial", None)
                     st.rerun()
-                except Exception as e:
-                    st.error(f"Erro ao excluir: {e}")
-    else:
-        st.info("Nenhum coletor cadastrado.")
 
+            st.subheader("Coletores cadastrados")
+            show_table(filtrado, COLLECTOR_LABELS)
+            with st.expander("EDITAR DADOS OPERACIONAIS DO EQUIPAMENTO", expanded=False):
+                collector_form(selecionado, key_prefix=f"edit_{selecionado['id']}")
+        else:
+            st.info("Nenhum equipamento encontrado para essa pesquisa.")
+    else:
+        st.info("Nenhum equipamento cadastrado. Acesse Cadastro de equipamentos para adicionar o primeiro.")
 
 elif page == "Quantidade por PDV":
     generic_crud(
