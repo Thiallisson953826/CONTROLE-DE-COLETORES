@@ -140,10 +140,12 @@ SERIAIS_POR_MODELO = {
 }
 SERIAL_MODELO = {serial: modelo for modelo, seriais in SERIAIS_POR_MODELO.items() for serial in seriais}
 
-# Os 50 seriais MOV FEST foram vinculados aos números patrimoniais informados.
+# Cada fabricante/modelo possui sua própria numeração de coletores.
+# Os números se repetem entre modelos porque a relação foi fornecida assim.
 SERIAL_NUMERO_COLETOR = {
     serial: str(numero)
-    for numero, serial in enumerate(SERIAIS_POR_MODELO["MOV FEST"], start=1)
+    for modelo, seriais in SERIAIS_POR_MODELO.items()
+    for numero, serial in enumerate(seriais, start=1)
 }
 
 # Relação de usuários e matrículas fornecida para preenchimento automático.
@@ -361,7 +363,7 @@ def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=Fal
     opcoes = list(st.session_state[opcoes_key])
     if atual and atual.upper() not in opcoes:
         opcoes.append(atual.upper())
-    opcoes = [""] + sorted(set(opcoes)) + ["ADICIONAR"]
+    opcoes = [""] + sorted(set(opcoes)) + ["ADICIONAR", "EXCLUIR"]
     key = f"{key_prefix}_serial"
     kwargs = {}
     if not dentro_formulario:
@@ -376,13 +378,24 @@ def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=Fal
     if escolhido == "ADICIONAR":
         novo = local.text_input("Digite o novo SERIAL", key=f"{key_prefix}_serial_novo").strip().upper()
         if not dentro_formulario and local.button("ADICIONAR", key=f"{key_prefix}_serial_add"):
-            if novo and novo not in st.session_state[opcoes_key]:
+            if novo and novo not in st.session_state[opcoes_key] and novo not in SERIAL_MODELO:
                 st.session_state[opcoes_key].append(novo)
             st.session_state[key] = novo
             if numero_key:
                 st.session_state[numero_key] = ""
             st.rerun()
         return novo
+    if escolhido == "EXCLUIR":
+        removiveis = [v for v in opcoes if v and v not in SERIAL_MODELO and v != atual.upper()]
+        if removiveis:
+            excluir = local.selectbox("Selecione o SERIAL para excluir", removiveis, key=f"{key_prefix}_serial_excluir_sel")
+            if not dentro_formulario and local.button("EXCLUIR SERIAL DA LISTA", key=f"{key_prefix}_serial_excluir"):
+                st.session_state[opcoes_key] = [v for v in st.session_state[opcoes_key] if v != excluir]
+                st.session_state[key] = ""
+                st.rerun()
+        else:
+            local.info("Não há seriais personalizados disponíveis para exclusão. Os seriais fixos e os já cadastrados no banco são preservados.")
+        return atual.upper()
     return escolhido
 
 
@@ -453,7 +466,7 @@ def collector_form(existing=None, key_prefix="new"):
         if state_key not in st.session_state:
             st.session_state[state_key] = list(options)
         opts = st.session_state[state_key]
-        all_opts = opts + ([current] if current and current not in opts else []) + ["ADICIONAR"]
+        all_opts = opts + ([current] if current and current not in opts else []) + ["ADICIONAR", "EXCLUIR"]
         chosen = col.selectbox(label, all_opts,
             index=all_opts.index(current) if current in all_opts else 0,
             key=f"{key_prefix}_{field}_select")
@@ -465,6 +478,16 @@ def collector_form(existing=None, key_prefix="new"):
                     st.session_state[state_key].append(value)
                 st.rerun()
             return custom.strip().upper()
+        if chosen == "EXCLUIR":
+            removiveis = [v for v in opts if v != current]
+            if removiveis:
+                excluir = col.selectbox(f"Selecione {label.lower()} para excluir", removiveis, key=f"{key_prefix}_{field}_delete_select")
+                if col.button(f"EXCLUIR {label}", key=f"{key_prefix}_{field}_delete"):
+                    st.session_state[state_key] = [v for v in opts if v != excluir]
+                    st.rerun()
+            else:
+                col.info("Não há opções disponíveis para excluir.")
+            return current
         return chosen
 
     c1, c2, c3 = st.columns(3)
@@ -498,7 +521,7 @@ def collector_form(existing=None, key_prefix="new"):
         "NÚMERO DO COLETOR",
         key=numero_key,
         disabled=bool(numero_vinculado),
-        help="Preenchido automaticamente pelo serial para os 50 coletores mapeados."
+        help="Preenchido automaticamente pelo serial para todos os coletores mapeados."
         if numero_vinculado else "Informe o número patrimonial do coletor.",
     )
     fornecedor = c2.text_input("FORNECEDOR", value=str(existing.get("fornecedor") or ""), key=f"{key_prefix}_fornecedor")
@@ -516,7 +539,7 @@ def collector_form(existing=None, key_prefix="new"):
     b1, b2 = st.columns(2)
     submitted = b1.button("ATUALIZAR COLETOR" if not is_new else "CADASTRAR COLETOR", type="primary", use_container_width=True, key=f"{key_prefix}_save")
     # Mantém o botão ADICIONAR sempre visível para inclusão rápida de opções.
-    b2.caption("Use ADICIONAR nas listas de Função, Modelo e Finalidade para cadastrar novas opções.")
+    b2.caption("Nas listas, use ADICIONAR para incluir opções e EXCLUIR para remover opções personalizadas.")
 
     if submitted:
         values = {
