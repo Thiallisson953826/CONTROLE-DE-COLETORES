@@ -117,7 +117,204 @@ AVARIADO_LABELS = {
     "observacao": "OBSERVAÇÃO (COMO ACONTECEU)",
 }
 
-# As opções e seus vínculos são carregados da tabela public.listas_opcoes no Supabase.
+SUGGESTED_MODELS = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
+
+FUNCOES_PADRAO = [
+    "SEPARACAO", "SEPARACAO CEL", "CONFERENTE REC", "CONFERENTE EXP",
+    "EMPILHADOR", "CONTROLE ESTOQUE",
+]
+MODELOS_PADRAO = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
+FINALIDADES_PADRAO = ["OPERAÇÃO", "ADMINISTRATIVO", "TI"]
+GALPOES_PADRAO = [
+    "G1 - TAD", "G2 - TAD", "G4 - TAD", "G5 - TDC", "G6 - TDC",
+    "G7 - TAD", "G8 - OTE", "G9 - TAD", "G10 - ATT", "G11- ATT",
+    "G13 - TAD", "G14 - TAD", "G15 - TAD",
+]
+FABRICANTES_PADRAO = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
+
+# Seriais informados pelo usuário: o modelo é preenchido automaticamente.
+SERIAIS_POR_MODELO = {
+    "HONEYWELL": """19010B5125 19010B5542 19057B00B1 19010B5BBA 19056BD644 19056BD696 19057BOOC8 195700B1 19010B5AD8 19056BD48D 19010B484C 19010B4ADE 19010B4D29 19010B4DB7 19010B4FBE 19010B5855 19010B5907 19010B591B 19010B593F 19010B5965 19032B3D7C 19010B5970 19052B5D70 19056BD535 19056BD5F8 19056BD6A6 19056B6BC8 19056BD0FC 19057B0103 19010B58A6 19056B018B 19056BD190 19056BD2AB 19056BD56B 19056BD595 19056BD604 19056BD6C0 19056BD6CD 19056BD6A3 19056BD6AA 19056BDC3 19057B00B8 19057B0037 19057B013F 19057B0146""".split(),
+    "MOV FEST": """MT22BR50260400534 MT22BR50260400428 MT22BR50260900597 MT22BR50260900900 MT22BR50260900653 MT22BR50260900640 MT22BR50260900635 MT22BR50260900954 MT22BR50260900578 MT22BR50260900891 MT22BR50260900957 MT22BR50260900585 MT22BR50260900612 MT22BR50260900604 MT22BR50260900720 MT22BR50260900579 MT22BR50260900648 MT22BR50260900958 MT22BR50260900849 MT22BR50260900901 MT22BR50260900470 MT22BR50260900850 MT22BR50260900587 MT22BR50260900920 MT22BR50260900830 MT22BR50260900723 MT22BR50260900715 MT22BR50260900513 MT22BR50260900716 MT22BR50260900517 MT22BR50260900762 MT22BR50260900560 MT22BR50260900528 MT22BR50260900557 MT22BR50260900511 MT22BR50260900709 MT22BR50260900455 MT22BR50260900778 MT22BR50260900823 MT22BR50260900502 MT22BR50260900507 MT22BR50260900508 MT22BR50260900638 MT22BR50260900526 MT22BR50260900561 MT22BR50260900713 MT22BR50260900714 MT22BR50260900771 MT22BR50260900819 MT22BR50260900630""".split(),
+    "UROVO": """1112322003035 1742521099313 1742516001459 1742516001464 1112322003036 1742443002992 1112322003040 111233009948 1112322003006 1112338010082 1112338009943 1112322003038 1112338009949 1742443002997 1112322003034 1112338010062 1742516001461 1112322003041 1742516001244 1112322003039""".split(),
+    "ZEBRA": """22071523023116 22071523023141 22071523023436 22071523023760 22172523024900 22172523025887 22174523023537 22174523263 2227523023733 22286523029023 22287523022345 22287523023375 22287523023697 22287523023941 22288523021989 23101523021615 23101523021648 23101523022223 23101523022703 23102523020799 23102523021612 23102523022338 23104523020788""".split(),
+}
+SERIAL_MODELO = {serial: modelo for modelo, seriais in SERIAIS_POR_MODELO.items() for serial in seriais}
+
+# Cada fabricante/modelo possui sua própria numeração de coletores.
+# Os números se repetem entre modelos porque a relação foi fornecida assim.
+SERIAL_NUMERO_COLETOR = {
+    serial: str(numero)
+    for modelo, seriais in SERIAIS_POR_MODELO.items()
+    for numero, serial in enumerate(seriais, start=1)
+}
+
+# Relação de usuários e matrículas fornecida para preenchimento automático.
+USUARIOS_MATRICULAS = {
+    "TDC - GOMES EST": "322180", "TDC - THIALLISS": "898478", "TDC - CLODOMIR": "398225",
+    "TDC - CASTRO": "583600", "TDC - DO VALE": "614270", "TDC - JOSE MARC": "667056",
+    "TDC - IVANELSON": "702480", "TDC - RICK": "711551", "TDC - RICARDO M": "712027",
+    "TDC - JOSE FILH": "435899", "TDC - GILSON G.": "625817", "TDC - KLEBERTH": "492388",
+    "TDC - FABIO GOM": "564800", "TDC - NUNES": "549576", "DGO - DAS CHAGA": "518808",
+    "TDC - AGUIAR": "696153", "TDC - LAPA": "666637", "TDC - ALVES TOP": "852368",
+    "TDC - VITORIANO": "236", "G7 - CLAUDIO": "888290", "TDC - HELIOSMAR": "892360",
+    "TDC - KELSON": "895245", "TDC - LINDON J.": "830879", "TDC - MATEUS": "896809",
+    "TDC - Fco. Araú": "898475", "TDC - EDNARDO": "898837", "G14 - JAMYSSON": "899228",
+    "TDC - PEDRO H.": "898200", "TDC - ITALO": "898975", "TDC - JOSIVALDO": "898976",
+    "TDC - DOUGLAS": "303100", "TDC - ELITONIO": "264270", "TDC - RONYERIO": "641600",
+    "TDC - VANDERLEY": "435163", "TDC - R.SILVA": "728934", "TDC - MIRANDA": "674052",
+    "TDC - WILSON": "744573", "TDC - FARIAS": "518824", "TDC - MORAES": "687561",
+    "TDC - GILSON S.": "285919", "TDC - DE ASSIS": "613649", "TDC - CALDAS": "674044",
+    "TDC - MOURA": "762512", "TDC - GABRIEL": "476790", "TDC - VINICIUS": "801453",
+    "TDC - PAULO ROB": "606790", "TDC - DARCIO": "537985", "TDC - FRANCISCO": "672068",
+    "TDC - ENDSON": "877158", "TDC - ALEXANDRE": "801470", "G7 - ISAIAS": "829730",
+    "TDC - THACIO ES": "896373", "TDC - BENEDI G1": "896815", "TDC - KELLYSON": "896818",
+    "G14 - DANILO A": "896899", "G14 - GUSTAVO O": "896832", "TDC - TIAGO": "897572",
+    "TDC - ADRIANO": "474550", "TDC - ANTONIO J": "902461", "TDC - CARDOSO E": "899216",
+    "TDC - FLAVIO A.": "899215", "TDC - MARIA CLA": "899704", "TDC - BRENDA": "899871",
+    "TDC - EDVALDO": "667528", "TDC - ADALBERTO": "687553", "TDC - ALAN": "285862",
+    "TDC - VELOSO": "467529", "TDC - VIEIRA": "816590", "TDC - GENILSON": "591238",
+    "TDC - REIS": "606812", "TDC - CESAR": "261831", "TDC - JULIANO E": "896490",
+    "TDC - ANDRE": "726184", "TDC - HUGO": "860999", "TDC - DENIVAN": "740241",
+    "TDC - WILLAMS": "885258", "TDC - HENRIQUE": "888311", "G7 - THOMAS AL": "900242",
+    "TDC - LIRA": "342300", "TDC - EMANUEL": "555", "TDC - WESLLY": "896488",
+    "G1 - GUILHERME": "897573", "TDC - NATANAEL": "898977", "TDC - JOAO GABR": "903907",
+    "G2 - GISLANDO": "904928", "G1 - DE PAULA": "899536", "TDC - TIAGO (631981)": "631981",
+    "TDC - LUIZ": "739278", "TDC - CHAGAS": "199320", "TDC - RAYZA": "904093",
+    "TDC - ZÉ FRANCI": "547719", "TDC - RENATO": "612251", "TDC - JOAO NETO": "156124",
+    "TDC - SEBASTIAO": "591424", "TDC - PIMENTEL": "643092", "TDC - ALANKEVE": "645389",
+    "TDC - ALESSANDR": "711004", "TDC - J SOUSA": "670529", "TDC - LEANDRO": "670510",
+    "TDC - MOREIRA": "672033", "TDC - MELO": "716014", "TDC - WANDERSON": "890634",
+    "G1 - JOÃO VITO": "896493", "TDC - ELANO": "896817", "TDC - VANDO": "897904",
+    "G5 - VITOR SIL": "899230", "TDC - THAYRON": "899181", "TDC - LEONARD E": "900208",
+    "TDC - JAIRO H.": "900211", "TDC - HERNANDES": "900218", "TDC - CAUA": "899084",
+    "TDC - LUIZ F.": "900386", "G1 - WILLIAM": "900645", "TDC - GIVAGO": "780910",
+    "TDC - RUAN EST.": "900817", "TDC - CAVALCANT": "900820", "TDC - VITOR G.": "900818",
+    "TDC - AMANDA": "900758", "TDC - ELLEN": "900759", "IDC - MARCELO": "493350",
+    "IDC - UBIRATAN": "520217", "IDC - RAILSON": "583740", "IDC - EDUARDO": "873977",
+    "IDC - FELIPE NU": "898243", "IDC - JR ALENCA": "878985", "IDC - BOSCO": "235253",
+    "IDC - LUCIANO": "900552", "IDC - ITALO": "731668", "IDC - DANIEL G.": "898252",
+    "IDC - HUGO": "898246", "IDC - BISMARCK": "768804", "IDC - IAGO": "900635",
+    "IDC - ALLAN": "886017", "IDC - TAMYRIS": "898670", "IDC - JOSE": "498734",
+    "IDC - MARCOS P.": "585742", "IDC - BIANCA": "900549", "IDC - PEDRO H.": "893137",
+    "IDC - WALTER": "865837", "IDC - BRUNO F.": "741060", "IDC - PEDRO CPO": "900858",
+    "IDC - VALDERICO": "291099", "IDC - CLAUDIO": "745251", "IDC - MANO": "758370",
+    "TDC - WELLINGTO": "901486", "TDC - CAUA (901455)": "901455", "G2 - BRUNO": "901384",
+    "IDC - MARINALDO": "007", "IDC - NALDO": "415723", "IDC - FALISSON": "901251",
+    "IDC - GUSTAVO": "009", "IDC - FREITAS": "840718", "IDC - JACK": "010", "IDC - JOEL": "008",
+    "TDC - GABRIEL (902067)": "902067", "G4 - KELVEN": "902094", "TDC - WALLYSON": "902092",
+    "PDC - STENIO": "902773", "PDC - WELLITON": "564966", "PDC - FERNANDES": "550418",
+    "TDC - JUAN WMS": "905004", "TDC - GABRIELLY": "904931", "TDC - VILAR": "696218",
+    "IDC - LUANA": "902120", "TDC - RHYLDSON": "904837", "TDC - PAULO R": "905183",
+    "G5 - ANDERSON.": "905283", "PDC - HENRIQUE": "905564", "G5 - FRANCISCO": "905871",
+    "DAG - MARCO": "904815", "DAG - ELIELSON": "903918", "DAG - DANIELA": "859613",
+    "IDC - GUILHERME (901811)": "901811", "TDC- L.FERNANDO": "907330", "IDC - JEFFERSON": "902237",
+    "PDC - JHONES": "899321", "PDC - ALDEIR": "902050", "G2 - ANDERSON": "902459",
+    "IDC - CESAR": "903281", "TDC - RAILSON": "903674", "DPC - KAILES": "899037",
+    "DPC - ANTONIO": "534722", "DPC - EVANIO": "318345", "DPC - ERNANY": "526134",
+    "DPC - JONATHA": "752339", "TDC - JEZIEL": "904936", "TDC - RONALDO": "905001",
+    "TDC - JOSE": "905112", "DAG - MURILO": "805580", "PDC - PAULO": "906138",
+    "G4 - ALVES": "906173", "DPC - LAILSON": "906118", "IDC - CARLOS": "905935",
+    "TDC - SAMUEL": "867080", "TDC - KERLLON": "899805", "TDC - DHEYME": "763543",
+    "TDC - NATYELLE": "899696", "TDC - JEFFERSON": "896898", "IDC - OLIVEIRA": "172642",
+    "DAG - GUILHERME": "907407", "G9 - ITALO": "902443", "G9 - LIMARCOS": "902460",
+    "TDC - MAURICIO": "903404", "G4 - EDUARDO": "903410", "G13 - EVANYLSON": "903399",
+    "TDC - VIVEROS": "900894", "G2 - PAULO DAMA": "903958", "G2 - RUBENS": "903957",
+    "DPC - JOÃO D DE": "209473", "IDC - TOIN": "904062", "IDC - RITHELLY": "012",
+    "FLD - ANDERSON": "901826", "DAG - ODAIR": "888753", "DAG - VITÓRIA": "902192",
+    "PDC - EMERSON": "906135", "TDC - EUDES": "906636", "DPC - LUIS": "906224",
+    "TDC - JOÃO": "906740", "TDC - IKARO": "906097", "TDC - CASSIO ES": "660191",
+    "IDC - RAMON": "899761", "IDC - RICARDO": "898663", "IDC - TORRES": "899075",
+    "TDC - ROCHA": "901401", "IDC - HENRIQUE": "901613", "DAG - MARCOS": "907410",
+    "IDC - MARCIA": "901785", "TDC - ALISSON": "903391", "G14 - JEFFERSON": "903392",
+    "TDC - REGIS": "903008", "TDC - EVERTON": "903423", "G1 - CARLOS": "903956",
+    "TDC - DIONE": "549703", "TDC - DIEGO OTE": "904942", "DAG - RONAN": "836800",
+    "G7 - RAYFRAN": "906165", "FLD - vinicius": "906893", "TDC - DANIEL C": "900123",
+    "DPC - CESAR": "895466", "DAG - RAY": "907413", "IDC - ORLEANS": "901947",
+    "IDC - RAQUEL AP": "901852", "IDC - ARTUR (902253)": "902253", "G7 - JEANDERSO": "901454",
+    "IDC - ALISON": "825573", "PDC - ALLAN": "875546", "TDC - LIDIANE": "540986",
+    "PDC - JAIR": "703826", "IDC - RAFAEL VI": "905151", "DPC - MARCIEL": "659290",
+    "IDC - HIGOR": "905520", "IDC - DANIEL SA": "905521", "IDC - JOAO VICT": "905849",
+    "PDC - TIAGO": "906012", "DAG - CARLOS": "882038", "DAG - JOÃO": "905952",
+    "DTI - LEANDRO": "580848", "TDC - DIEGO": "899070", "TDC - FEITOSA": "549550",
+    "DAG - PIETRO": "907418", "IDC - JULIO": "902869", "IDC - JOÃO": "903552",
+    "TDC - DIVINO": "70970", "TDC - ANTONIO": "901369", "G2 - LEONIS": "837865",
+    "FLD - JARDEL": "759929", "FLD - DIUAN": "901825", "FLD - MOISÉS": "874540",
+    "FLD - DAVID": "799041", "DAG - ITALO": "897779", "DAG - VICENTE": "409235",
+    "FLD - MARCOS": "905953", "TDC - ANDRE (898188)": "898188", "TDC - CAIO PAIV": "902066",
+    "IDC - KEMYLYN": "900636", "TDC - MICAEL": "902441", "G17 - HYAGO": "902438",
+    "PDC - JANIO": "742422", "PDC - DOUGLAS": "902898", "G7 - HELILSON": "903692",
+    "TDC - EDUARDA": "903928", "PDC - MARCOS": "900887", "PDC - RICARDO": "904772",
+    "DPC - EDUARDO": "901442", "G2 - WESLLEN": "905499", "G1 - SILVA": "905747",
+    "G7 - CLAUDIO (906716)": "906716", "PDC - DIEGO": "906771", "G2 - GAUDINO": "907040",
+    "DAG - VICTOR": "907414", "IDC - TIM MAIA": "011", "TDC - JHONATA": "902170",
+    "PDC - JUNIOR": "508853", "DPC - LUCIVALDO": "749265", "DPC - AGENILSON": "794384",
+    "DPC - AGUINEL": "313602", "TDC - ROMULO": "904937", "IDC - GISELLY": "905337",
+    "TDC - EDUARDO": "905477", "G9 - DENIS": "905498", "TDC - ALMIR": "905483",
+    "FLD - JAIRO": "472425", "FLD - JEFINHO": "658812", "TDC - SCO OSVAL": "902748",
+    "TDC - JONATHAS": "897236", "TDC - JOSE OTE": "896844", "TDC - HENRIQUE (899535)": "899535",
+    "DAG - KAUAN": "907416",
+    "TDC - RELATÓRIO": "", "TDC - TI-INFRA": "", "TDC - FC J. HEN": "",
+    "TDC - SCO-COMPR": "", "TDC - SCO/PEDID": "", "TI - DILIS": "",
+    "Brito": "", "TDC - EDINARDO": "", "IDC - THALIS": "",
+    "DGO - AUDITOR": "", "IDC - ARTUR": "", "IDC - CELIAS": "",
+    "TDC - EUGENIO": "", "IDC - GUILHERME": "", "IDC - JOAO VICT": "905849",
+}
+
+
+def opcoes_banco(tipo, fallback=None):
+    """Busca opções no Supabase; usa os valores originais como contingência."""
+    try:
+        resposta = (supabase.table("listas_opcoes").select("valor")
+                    .eq("tipo", tipo).eq("ativo", True).order("valor").execute())
+        valores = [str(r.get("valor") or "").strip() for r in (resposta.data or [])]
+        valores = [v for v in valores if v]
+        return valores if valores else list(fallback or [])
+    except Exception:
+        return list(fallback or [])
+
+
+def salvar_opcao_banco(tipo, valor, vinculo=None, matricula=None, numero_coletor=None):
+    valor = str(valor or "").strip()
+    if not valor:
+        return
+    dados = {"tipo": tipo, "valor": valor, "vinculo": vinculo,
+             "matricula": matricula, "numero_coletor": numero_coletor, "ativo": True}
+    (supabase.table("listas_opcoes").upsert(dados, on_conflict="tipo,valor").execute())
+
+
+def excluir_opcao_banco(tipo, valor):
+    supabase.table("listas_opcoes").delete().eq("tipo", tipo).eq("valor", valor).execute()
+
+
+def mapa_seriais_banco():
+    mapa_modelo = dict(SERIAL_MODELO)
+    mapa_numero = dict(SERIAL_NUMERO_COLETOR)
+    try:
+        resp = (supabase.table("listas_opcoes").select("valor,vinculo,numero_coletor")
+                .eq("tipo", "serial").eq("ativo", True).execute())
+        for item in (resp.data or []):
+            serial = str(item.get("valor") or "").strip().upper()
+            if serial:
+                mapa_modelo[serial] = str(item.get("vinculo") or "").strip().upper()
+                mapa_numero[serial] = str(item.get("numero_coletor") or "")
+    except Exception:
+        pass
+    return mapa_modelo, mapa_numero
+
+
+def mapa_usuarios_banco():
+    mapa = dict(USUARIOS_MATRICULAS)
+    try:
+        resp = (supabase.table("listas_opcoes").select("valor,matricula")
+                .eq("tipo", "usuario").eq("ativo", True).execute())
+        for item in (resp.data or []):
+            nome = str(item.get("valor") or "").strip()
+            if nome:
+                mapa[nome] = str(item.get("matricula") or "")
+    except Exception:
+        pass
+    return mapa
 
 
 
@@ -185,170 +382,118 @@ def required_text(label, key, default=""):
     return st.text_input(label, value=str(default or ""), key=key)
 
 
-def opcoes_registros(categoria):
-    """Consulta opções ativas no Supabase, mantendo os vínculos em uma única tabela."""
-    try:
-        resp = (supabase.table("listas_opcoes").select("*")
-                .eq("categoria", categoria).eq("ativo", True)
-                .order("valor").execute())
-        return resp.data or []
-    except Exception as e:
-        st.error(f"Erro ao carregar a lista '{categoria}'. Execute o SQL de listas_opcoes. Detalhe: {e}")
-        return []
-
-
-def valores_opcao(categoria, incluir=""):
-    valores = [str(r.get("valor") or "") for r in opcoes_registros(categoria)]
-    if incluir and incluir not in valores:
-        valores.append(incluir)
-    return [""] + sorted(set(v for v in valores if v))
-
-
-def obter_serial(serial):
-    serial = str(serial or "").strip().upper()
-    if not serial:
-        return {}
-    try:
-        resp = (supabase.table("listas_opcoes").select("*")
-                .eq("categoria", "serial").eq("valor", serial)
-                .eq("ativo", True).limit(1).execute())
-        return (resp.data or [{}])[0]
-    except Exception:
-        return {}
-
-
-def obter_matricula(usuario):
-    if not usuario:
-        return ""
-    try:
-        resp = (supabase.table("listas_opcoes").select("matricula")
-                .eq("categoria", "usuario").eq("valor", usuario)
-                .eq("ativo", True).limit(1).execute())
-        return str((resp.data or [{}])[0].get("matricula") or "")
-    except Exception:
-        return ""
-
-
-def salvar_opcao(categoria, valor, **dados):
-    payload = {"categoria": categoria, "valor": str(valor).strip()}
-    payload.update({k: v for k, v in dados.items() if v is not None})
-    supabase.table("listas_opcoes").upsert(payload, on_conflict="categoria,valor").execute()
-
-
-def excluir_opcao(categoria, valor):
-    # Exclusão lógica preserva a referência histórica e não interfere nos coletores já cadastrados.
-    supabase.table("listas_opcoes").update({"ativo": False}).eq("categoria", categoria).eq("valor", valor).execute()
-
-
 def sincronizar_matricula(usuario_key, matricula_key):
-    st.session_state[matricula_key] = obter_matricula(st.session_state.get(usuario_key, ""))
+    usuario_atual = st.session_state.get(usuario_key, "")
+    st.session_state[matricula_key] = mapa_usuarios_banco().get(usuario_atual, "")
 
 
 def atualizar_dados_pelo_serial(serial_key, modelo_key, fabricante_key, numero_key=None):
-    dados = obter_serial(st.session_state.get(serial_key, ""))
-    st.session_state[modelo_key] = dados.get("modelo") or ""
-    st.session_state[fabricante_key] = dados.get("fabricante") or ""
+    serial_atual = str(st.session_state.get(serial_key, "")).strip().upper()
+    mapa_modelo, mapa_numero = mapa_seriais_banco()
+    modelo = mapa_modelo.get(serial_atual, "")
+    st.session_state[modelo_key] = modelo
+    st.session_state[fabricante_key] = modelo
     if numero_key:
-        st.session_state[numero_key] = dados.get("numero_coletor") or ""
+        st.session_state[numero_key] = mapa_numero.get(serial_atual, "")
 
 
 def atualizar_modelo_pelo_serial(serial_key, modelo_key):
-    dados = obter_serial(st.session_state.get(serial_key, ""))
-    st.session_state[modelo_key] = dados.get("modelo") or ""
+    serial_atual = str(st.session_state.get(serial_key, "")).strip().upper()
+    mapa_modelo, _ = mapa_seriais_banco()
+    st.session_state[modelo_key] = mapa_modelo.get(serial_atual, "")
 
 
-def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=False,
-                 modelo_key=None, fabricante_key=None, numero_key=None):
+def lista_seriais_cadastrados():
+    seriais = set(opcoes_banco("serial", list(SERIAL_MODELO)))
+    for tabela in ("coletores", "avariados"):
+        dados = fetch(tabela)
+        if not dados.empty and "serial" in dados.columns:
+            seriais.update(str(v).strip().upper() for v in dados["serial"].dropna() if str(v).strip())
+    return sorted(seriais)
+
+
+def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=False, modelo_key=None, fabricante_key=None, numero_key=None):
     local = coluna if coluna is not None else st
-    serial_key = f"{key_prefix}_serial"
-    opcoes = valores_opcao("serial", str(atual or "").strip().upper())
+    opcoes_key = f"{key_prefix}_seriais_opcoes"
+    st.session_state[opcoes_key] = lista_seriais_cadastrados()
+    opcoes = list(st.session_state[opcoes_key])
+    if atual and atual.upper() not in opcoes:
+        opcoes.append(atual.upper())
+    opcoes = [""] + sorted(set(opcoes)) + ["ADICIONAR", "EXCLUIR"]
+    key = f"{key_prefix}_serial"
     kwargs = {}
     if not dentro_formulario:
         if fabricante_key:
             kwargs = {"on_change": atualizar_dados_pelo_serial,
-                      "args": (serial_key, modelo_key or f"{key_prefix}_modelo_select", fabricante_key, numero_key)}
+                      "args": (key, modelo_key or f"{key_prefix}_modelo_select", fabricante_key, numero_key)}
         else:
             kwargs = {"on_change": atualizar_modelo_pelo_serial,
-                      "args": (serial_key, modelo_key or f"{key_prefix}_modelo_select")}
-    escolhido = local.selectbox(label, opcoes, key=serial_key, **kwargs)
-
-    # Cadastro do serial e dos atributos que ficam amarrados a ele.
-    with local.expander("➕ Cadastrar serial e seus vínculos"):
-        novo_serial = local.text_input("NOVO SERIAL", key=f"{key_prefix}_novo_serial").strip().upper()
-        c1, c2 = local.columns(2)
-        modelos = valores_opcao("modelo")
-        fabricantes = valores_opcao("fabricante")
-        with c1:
-            novo_modelo = local.selectbox("MODELO DO SERIAL", modelos, key=f"{key_prefix}_novo_serial_modelo")
-            novo_fabricante = local.selectbox("FABRICANTE DO SERIAL", fabricantes, key=f"{key_prefix}_novo_serial_fabricante")
-        with c2:
-            novo_numero = local.text_input("NÚMERO DO COLETOR VINCULADO", key=f"{key_prefix}_novo_serial_numero")
-        if local.button("SALVAR SERIAL E VÍNCULOS", key=f"{key_prefix}_salvar_serial"):
-            if not novo_serial or not novo_modelo or not novo_fabricante:
-                local.error("Informe serial, modelo e fabricante.")
-            else:
+                      "args": (key, modelo_key or f"{key_prefix}_modelo_select")}
+    escolhido = local.selectbox(label, opcoes,
+        index=opcoes.index(atual.upper()) if atual and atual.upper() in opcoes else 0,
+        key=key, **kwargs)
+    if escolhido == "ADICIONAR":
+        novo = local.text_input("Digite o novo SERIAL", key=f"{key_prefix}_serial_novo").strip().upper()
+        novo_modelo = local.selectbox("MODELO DO NOVO SERIAL", [""] + opcoes_banco("modelo", MODELOS_PADRAO), key=f"{key_prefix}_serial_novo_modelo")
+        novo_numero = local.text_input("NÚMERO DO COLETOR VINCULADO", key=f"{key_prefix}_serial_novo_numero")
+        if not dentro_formulario and local.button("ADICIONAR", key=f"{key_prefix}_serial_add"):
+            if novo:
                 try:
-                    salvar_opcao("serial", novo_serial, modelo=novo_modelo,
-                                 fabricante=novo_fabricante, numero_coletor=novo_numero.strip())
-                    local.success("Serial cadastrado com seus vínculos.")
+                    salvar_opcao_banco("serial", novo, novo_modelo, numero_coletor=novo_numero)
+                    st.session_state[key] = novo
+                    if modelo_key:
+                        st.session_state[modelo_key] = novo_modelo
+                    if fabricante_key:
+                        st.session_state[fabricante_key] = novo_modelo
+                    if numero_key:
+                        st.session_state[numero_key] = novo_numero
                     st.rerun()
                 except Exception as e:
-                    local.error(f"Erro ao cadastrar serial: {e}")
+                    local.error(f"Não foi possível salvar o serial na lista do banco: {e}")
+        return novo
+    if escolhido == "EXCLUIR":
+        mapa_modelo, _ = mapa_seriais_banco()
+        removiveis = [v for v in opcoes if v and v not in SERIAL_MODELO and v != atual.upper()]
+        if removiveis:
+            excluir = local.selectbox("Selecione o SERIAL para excluir", removiveis, key=f"{key_prefix}_serial_excluir_sel")
+            if not dentro_formulario and local.button("EXCLUIR SERIAL DA LISTA", key=f"{key_prefix}_serial_excluir"):
+                try:
+                    excluir_opcao_banco("serial", excluir)
+                    st.session_state[key] = ""
+                    st.rerun()
+                except Exception as e:
+                    local.error(f"Não foi possível excluir o serial: {e}")
+        else:
+            local.info("Não há seriais personalizados disponíveis para exclusão. Os seriais fixos e os já cadastrados no banco são preservados.")
+        return atual.upper()
     return escolhido
 
 
 def campo_usuario(label, key_prefix, coluna=None, atual="", dentro_formulario=False, matricula_key=None):
     local = coluna if coluna is not None else st
-    usuario_key = f"{key_prefix}_usuario_sel"
-    opcoes = valores_opcao("usuario", atual)
+    usuarios_matriculas = mapa_usuarios_banco()
+    opcoes = [""] + sorted(set(usuarios_matriculas) | ({atual} if atual else set())) + ["ADICIONAR"]
     escolhido = local.selectbox(
-        label, opcoes, key=usuario_key,
+        label, opcoes, index=opcoes.index(atual) if atual in opcoes else 0,
+        key=f"{key_prefix}_usuario_sel",
         on_change=sincronizar_matricula if matricula_key and not dentro_formulario else None,
-        args=(usuario_key, matricula_key) if matricula_key and not dentro_formulario else None,
+        args=(f"{key_prefix}_usuario_sel", matricula_key) if matricula_key and not dentro_formulario else None,
     )
-    with local.expander("➕ Cadastrar usuário e matrícula"):
-        novo_usuario = local.text_input("NOVO USUÁRIO", key=f"{key_prefix}_novo_usuario").strip()
-        nova_matricula = local.text_input("MATRÍCULA DO USUÁRIO", key=f"{key_prefix}_nova_matricula").strip()
-        if local.button("SALVAR USUÁRIO", key=f"{key_prefix}_salvar_usuario"):
-            if not novo_usuario:
-                local.error("Informe o nome do usuário.")
-            else:
+    if escolhido == "ADICIONAR":
+        novo = local.text_input("Novo usuário", key=f"{key_prefix}_usuario_novo").strip()
+        nova_matricula = local.text_input("Matrícula do novo usuário", key=f"{key_prefix}_usuario_nova_matricula").strip()
+        if not dentro_formulario and local.button("ADICIONAR", key=f"{key_prefix}_usuario_add"):
+            if novo:
                 try:
-                    salvar_opcao("usuario", novo_usuario, matricula=nova_matricula)
-                    local.success("Usuário cadastrado.")
+                    salvar_opcao_banco("usuario", novo, matricula=nova_matricula)
+                    if matricula_key:
+                        st.session_state[matricula_key] = nova_matricula
+                    st.session_state[f"{key_prefix}_usuario_sel"] = novo
                     st.rerun()
                 except Exception as e:
-                    local.error(f"Erro ao cadastrar usuário: {e}")
+                    local.error(f"Não foi possível salvar o usuário: {e}")
+        return novo
     return escolhido
-
-
-def select_add(label, categoria, key_prefix, col, current=""):
-    opcoes = valores_opcao(categoria, current)
-    chosen = col.selectbox(label, opcoes + ["ADICIONAR", "EXCLUIR"],
-                           key=f"{key_prefix}_{categoria}_select")
-    if chosen == "ADICIONAR":
-        custom = col.text_input(f"Novo {label.lower()}", key=f"{key_prefix}_{categoria}_custom").strip().upper()
-        if col.button(f"SALVAR {label}", key=f"{key_prefix}_{categoria}_add"):
-            if custom:
-                try:
-                    salvar_opcao(categoria, custom)
-                    st.rerun()
-                except Exception as e:
-                    col.error(f"Erro ao adicionar opção: {e}")
-        return current
-    if chosen == "EXCLUIR":
-        removiveis = [v for v in opcoes if v]
-        if removiveis:
-            excluir = col.selectbox(f"Selecione {label.lower()} para excluir",
-                                    removiveis, key=f"{key_prefix}_{categoria}_delete_select")
-            if col.button(f"EXCLUIR {label}", key=f"{key_prefix}_{categoria}_delete"):
-                try:
-                    excluir_opcao(categoria, excluir)
-                    st.rerun()
-                except Exception as e:
-                    col.error(f"Erro ao excluir opção: {e}")
-        return current
-    return chosen
 
 
 def collector_form(existing=None, key_prefix="new"):
@@ -360,51 +505,104 @@ def collector_form(existing=None, key_prefix="new"):
     elif isinstance(existing, pd.DataFrame):
         existing = existing.iloc[0].to_dict() if not existing.empty else {}
 
-    st.caption("Selecione o serial. Modelo, fabricante e número do coletor são preenchidos pelos vínculos cadastrados no banco.")
+    st.caption("Preencha os dados do equipamento. Os campos com lista permitem adicionar novas opções.")
     c1, c2, c3 = st.columns(3)
+
     serial_default = str(existing.get("serial") or "").strip().upper()
-    serial = campo_serial("SERIAL", key_prefix, c1, serial_default,
-                          modelo_key=f"{key_prefix}_modelo_select",
-                          fabricante_key=f"{key_prefix}_fabricante_select",
-                          numero_key=f"{key_prefix}_numero_coletor")
-    serial_info = obter_serial(serial)
+    serial = campo_serial(
+        "SERIAL", key_prefix, c1, serial_default,
+        modelo_key=f"{key_prefix}_modelo_select",
+        fabricante_key=f"{key_prefix}_fabricante_select",
+        numero_key=f"{key_prefix}_numero_coletor",
+    )
 
     situacao_opcoes = ["EM USO", "AVARIADO", "BAIXADO"]
-    situacao_default = str(existing.get("situacao") or "EM USO").upper()
     situacao = c2.selectbox("SITUAÇÃO", situacao_opcoes,
-        index=situacao_opcoes.index(situacao_default) if situacao_default in situacao_opcoes else 0,
+        index=situacao_opcoes.index(str(existing.get("situacao") or "EM USO").upper())
+        if str(existing.get("situacao") or "EM USO").upper() in situacao_opcoes else 0,
         key=f"{key_prefix}_situacao")
 
+    # Usuário e matrícula ficam sincronizados pelo cadastro fornecido.
     current_user = str(existing.get("usuario_novo") or "")
-    usuario = campo_usuario("USUÁRIO / RESPONSÁVEL", key_prefix, c3, current_user,
-                            matricula_key=f"{key_prefix}_matricula")
-    matricula_auto = obter_matricula(usuario)
-    matricula = c3.text_input("MATRÍCULA", value=matricula_auto or str(existing.get("matricula") or ""),
-                              key=f"{key_prefix}_matricula", disabled=bool(matricula_auto))
-    usuario_antigo = campo_usuario("USUÁRIO ANTIGO / RESPONSÁVEL (OPCIONAL)",
-                                   f"{key_prefix}_antigo", c3,
-                                   str(existing.get("usuario_antigo") or ""))
+    usuario = campo_usuario("USUÁRIO / RESPONSÁVEL", key_prefix, c3, current_user, matricula_key=f"{key_prefix}_matricula")
+    matricula_auto = mapa_usuarios_banco().get(usuario, str(existing.get("matricula") or ""))
+    matricula = c3.text_input("MATRÍCULA", value=matricula_auto, key=f"{key_prefix}_matricula", disabled=bool(matricula_auto))
+    usuario_antigo = campo_usuario(
+        "USUÁRIO ANTIGO / RESPONSÁVEL (OPCIONAL)",
+        f"{key_prefix}_antigo",
+        c3,
+        str(existing.get("usuario_antigo") or ""),
+    )
+
+    def select_add(label, options, field, col, current=""):
+        tipo = {"funcao": "funcao", "galpao_setor": "galpao", "modelo": "modelo",
+                "finalidade": "finalidade", "fabricante": "fabricante"}[field]
+        opts = opcoes_banco(tipo, options)
+        all_opts = opts + ([current] if current and current not in opts else []) + ["ADICIONAR", "EXCLUIR"]
+        chosen = col.selectbox(label, all_opts,
+            index=all_opts.index(current) if current in all_opts else 0,
+            key=f"{key_prefix}_{field}_select")
+        if chosen == "ADICIONAR":
+            custom = col.text_input(f"Novo {label.lower()}", key=f"{key_prefix}_{field}_custom")
+            if col.button("ADICIONAR", key=f"{key_prefix}_{field}_add"):
+                value = custom.strip().upper()
+                if value:
+                    try:
+                        salvar_opcao_banco(tipo, value)
+                        st.rerun()
+                    except Exception as e:
+                        col.error(f"Não foi possível salvar a opção: {e}")
+            return custom.strip().upper()
+        if chosen == "EXCLUIR":
+            removiveis = [v for v in opts if v != current]
+            if removiveis:
+                excluir = col.selectbox(f"Selecione {label.lower()} para excluir", removiveis, key=f"{key_prefix}_{field}_delete_select")
+                if col.button(f"EXCLUIR {label}", key=f"{key_prefix}_{field}_delete"):
+                    try:
+                        excluir_opcao_banco(tipo, excluir)
+                        st.rerun()
+                    except Exception as e:
+                        col.error(f"Não foi possível excluir a opção: {e}")
+            else:
+                col.info("Não há opções disponíveis para excluir.")
+            return current
+        return chosen
 
     c1, c2, c3 = st.columns(3)
-    funcao = select_add("FUNÇÃO", "funcao", key_prefix, c1, str(existing.get("funcao") or ""))
-    setor = select_add("GALPÃO / SETOR", "galpao_setor", key_prefix, c2,
-                       str(existing.get("galpao_setor") or ""))
+    funcao = select_add("FUNÇÃO", FUNCOES_PADRAO, "funcao", c1, str(existing.get("funcao") or ""))
+    setor = select_add("GALPÃO / SETOR", GALPOES_PADRAO, "galpao_setor", c2, str(existing.get("galpao_setor") or ""))
     pdv = c3.text_input("PDV", value=str(existing.get("pdv") or ""), key=f"{key_prefix}_pdv")
 
     c1, c2, c3 = st.columns(3)
-    modelo_vinculado = str(serial_info.get("modelo") or "")
-    fabricante_vinculado = str(serial_info.get("fabricante") or "")
-    numero_vinculado = str(serial_info.get("numero_coletor") or "")
-    modelo = c1.text_input("MODELO", value=modelo_vinculado or str(existing.get("modelo") or ""),
-                           key=f"{key_prefix}_modelo_display", disabled=bool(modelo_vinculado))
-    finalidade = select_add("FINALIDADE", "finalidade", key_prefix, c2,
-                            str(existing.get("finalidade") or ""))
-    fabricante = c3.text_input("FABRICANTE", value=fabricante_vinculado or str(existing.get("fabricante") or ""),
-                                key=f"{key_prefix}_fabricante_display", disabled=bool(fabricante_vinculado))
+    mapa_modelo_atual, mapa_numero_atual = mapa_seriais_banco()
+    modelo_sugerido = mapa_modelo_atual.get(serial.strip().upper(), str(existing.get("modelo") or "").upper())
+    modelo = select_add("MODELO", MODELOS_PADRAO, "modelo", c1, modelo_sugerido)
+    if serial.strip().upper() in mapa_modelo_atual:
+        modelo = mapa_modelo_atual[serial.strip().upper()]
+        c1.info(f"Modelo identificado pelo serial: {modelo}")
+    finalidade = select_add("FINALIDADE", FINALIDADES_PADRAO, "finalidade", c2, str(existing.get("finalidade") or ""))
+    fabricante_sugerido = mapa_modelo_atual.get(serial.strip().upper(), str(existing.get("fabricante") or "").upper())
+    fabricante = select_add("FABRICANTE", FABRICANTES_PADRAO, "fabricante", c3, fabricante_sugerido)
+    if serial.strip().upper() in mapa_modelo_atual:
+        fabricante = mapa_modelo_atual[serial.strip().upper()]
+        c3.info(f"Fabricante identificado pelo serial: {fabricante}")
 
     c1, c2, c3 = st.columns(3)
-    numero = c1.text_input("NÚMERO DO COLETOR", value=numero_vinculado or str(existing.get("numero_coletor") or ""),
-                           key=f"{key_prefix}_numero_display", disabled=bool(numero_vinculado))
+    numero_key = f"{key_prefix}_numero_coletor"
+    numero_vinculado = mapa_numero_atual.get(serial.strip().upper(), "")
+    numero_default = numero_vinculado or str(existing.get("numero_coletor") or "")
+    if numero_key not in st.session_state:
+        st.session_state[numero_key] = numero_default
+    elif numero_vinculado:
+        # Para os 50 seriais da lista, o número oficial não pode ser alterado manualmente.
+        st.session_state[numero_key] = numero_vinculado
+    numero = c1.text_input(
+        "NÚMERO DO COLETOR",
+        key=numero_key,
+        disabled=bool(numero_vinculado),
+        help="Preenchido automaticamente pelo serial para todos os coletores mapeados."
+        if numero_vinculado else "Informe o número patrimonial do coletor.",
+    )
     fornecedor = c2.text_input("FORNECEDOR", value=str(existing.get("fornecedor") or ""), key=f"{key_prefix}_fornecedor")
     raw_date = existing.get("data_compra")
     try:
@@ -417,42 +615,112 @@ def collector_form(existing=None, key_prefix="new"):
     nota = c1.text_input("NOTA FISCAL", value=str(existing.get("nota_fiscal") or ""), key=f"{key_prefix}_nota_fiscal")
     detalhes = c2.text_area("DETALHES", value=str(existing.get("detalhes") or ""), key=f"{key_prefix}_detalhes")
 
-    submitted = st.button("ATUALIZAR COLETOR" if not is_new else "CADASTRAR COLETOR",
-                          type="primary", use_container_width=True, key=f"{key_prefix}_save")
+    b1, b2 = st.columns(2)
+    submitted = b1.button("ATUALIZAR COLETOR" if not is_new else "CADASTRAR COLETOR", type="primary", use_container_width=True, key=f"{key_prefix}_save")
+    # Mantém o botão ADICIONAR sempre visível para inclusão rápida de opções.
+    b2.caption("Nas listas, use ADICIONAR para incluir opções e EXCLUIR para remover opções personalizadas.")
+
     if submitted:
         values = {
-            "serial": serial.strip().upper(), "situacao": situacao, "usuario_novo": usuario,
+            "serial": serial.strip(), "situacao": situacao, "usuario_novo": usuario,
             "matricula": matricula.strip(), "usuario_antigo": usuario_antigo.strip() or None,
-            "funcao": funcao, "galpao_setor": setor.strip(), "pdv": pdv.strip().upper(),
-            "modelo": modelo.strip(), "fabricante": fabricante.strip(),
-            "numero_coletor": numero.strip(), "finalidade": finalidade,
+            "funcao": funcao, "galpao_setor": setor.strip(),
+            "pdv": pdv.strip().upper(), "modelo": modelo, "fabricante": fabricante.strip(),
+            "numero_coletor": mapa_numero_atual.get(serial.strip().upper(), numero.strip()), "finalidade": finalidade,
             "fornecedor": fornecedor.strip(), "data_compra": compra.isoformat(),
             "nota_fiscal": nota.strip(), "status": situacao, "detalhes": detalhes.strip(),
         }
-        required = ["serial", "situacao", "usuario_novo", "matricula", "funcao", "galpao_setor", "pdv", "modelo", "fabricante", "finalidade"]
+        required = ["serial", "situacao", "usuario_novo", "matricula", "funcao", "galpao_setor", "pdv", "modelo", "finalidade"]
         missing = [COLLECTOR_LABELS.get(f, f) for f in required if not str(values.get(f, "")).strip()]
         if missing:
             st.error("Preencha os campos obrigatórios: " + ", ".join(missing))
-        elif not serial_info:
-            st.error("Cadastre primeiro o serial e seus vínculos na opção 'Cadastrar serial e seus vínculos'.")
         else:
+            # O serial conhecido determina modelo e fabricante.
+            modelo_identificado = mapa_seriais_banco()[0].get(values["serial"].upper())
+            if modelo_identificado:
+                values["modelo"] = modelo_identificado
+                values["fabricante"] = modelo_identificado
             try:
-                registros = (supabase.table("coletores").select("id, serial, numero_coletor").execute()).data or []
+                registros_existentes = (
+                    supabase.table("coletores")
+                    .select("id, serial, numero_coletor")
+                    .execute()
+                ).data or []
                 id_atual = existing.get("id")
-                for reg in registros:
-                    if id_atual is not None and str(reg.get("id")) == str(id_atual):
+                for registro_existente in registros_existentes:
+                    if id_atual is not None and str(registro_existente.get("id")) == str(id_atual):
                         continue
-                    if str(reg.get("serial") or "").strip().upper() == values["serial"]:
+                    serial_existente = str(registro_existente.get("serial") or "").strip().upper()
+                    numero_existente = str(registro_existente.get("numero_coletor") or "").strip()
+                    if serial_existente and serial_existente == values["serial"].upper():
                         st.error("Esse serial já está cadastrado em outro coletor.")
                         return
-                    if values["numero_coletor"] and str(reg.get("numero_coletor") or "").strip() == values["numero_coletor"]:
+                    if values["numero_coletor"] and numero_existente == values["numero_coletor"]:
                         st.error("Esse número de coletor já está vinculado a outro equipamento.")
                         return
                 save_record("coletores", values, existing.get("id"))
                 st.success("Coletor salvo com sucesso.")
                 st.rerun()
             except Exception as e:
-                st.error(f"Não foi possível salvar. Confira as colunas da tabela coletores. Detalhe: {e}")
+                st.error(f"Não foi possível salvar. Confira se as novas colunas PDV e MATRÍCULA já foram criadas no Supabase. Detalhe: {e}")
+
+
+def atualizar_campos_cadastro_serial():
+    serial_atual = str(st.session_state.get("cadastro_serial_novo", "")).strip().upper()
+    mapa_modelo, mapa_numero = mapa_seriais_banco()
+    modelo_atual = mapa_modelo.get(serial_atual, "")
+    st.session_state["cadastro_serial_modelo"] = modelo_atual
+    st.session_state["cadastro_serial_fabricante"] = modelo_atual
+    st.session_state["cadastro_serial_numero"] = mapa_numero.get(serial_atual, "")
+
+
+def pagina_cadastro_coletor_serial():
+    st.title("Cadastro de Coletores")
+    st.caption("Cadastro rápido de um novo coletor usando os dados vinculados ao serial.")
+    mapa_modelo, mapa_numero = mapa_seriais_banco()
+    ja_cadastrados = set()
+    df_existentes = fetch("coletores")
+    if not df_existentes.empty and "serial" in df_existentes.columns:
+        ja_cadastrados = set(df_existentes["serial"].dropna().astype(str).str.strip().str.upper())
+    seriais = sorted((set(lista_seriais_cadastrados()) | set(mapa_modelo)) - ja_cadastrados)
+    if not seriais:
+        st.info("Não há seriais cadastrados na lista do banco de dados.")
+        return
+
+    serial = st.selectbox("SERIAL", [""] + seriais, key="cadastro_serial_novo", on_change=atualizar_campos_cadastro_serial)
+    modelo = mapa_modelo.get(serial, "")
+    numero = mapa_numero.get(serial, "")
+    fabricante = modelo
+    if "cadastro_serial_modelo" not in st.session_state:
+        st.session_state["cadastro_serial_modelo"] = modelo
+        st.session_state["cadastro_serial_fabricante"] = fabricante
+        st.session_state["cadastro_serial_numero"] = numero
+    c1, c2, c3 = st.columns(3)
+    c1.text_input("MODELO", disabled=True, key="cadastro_serial_modelo")
+    c2.text_input("FABRICANTE", disabled=True, key="cadastro_serial_fabricante")
+    c3.text_input("NÚMERO DO COLETOR", disabled=True, key="cadastro_serial_numero")
+
+    if st.button("CADASTRAR COLETOR", type="primary", use_container_width=True, key="salvar_cadastro_serial"):
+        if not serial:
+            st.error("Selecione o serial.")
+        elif not modelo or not numero:
+            st.error("Esse serial não possui todos os vínculos de modelo e número do coletor na lista do banco.")
+        else:
+            try:
+                existentes = (supabase.table("coletores").select("id,serial,numero_coletor").execute()).data or []
+                if any(str(r.get("serial") or "").strip().upper() == serial.upper() for r in existentes):
+                    st.error("Esse serial já está cadastrado na aba Coletores.")
+                elif any(str(r.get("numero_coletor") or "").strip() == numero for r in existentes):
+                    st.error("Esse número de coletor já está cadastrado na aba Coletores.")
+                else:
+                    save_record("coletores", {"serial": serial, "modelo": modelo,
+                        "fabricante": fabricante, "numero_coletor": numero,
+                        "situacao": "EM USO", "status": "EM USO"})
+                    st.success("Coletor cadastrado. Ele já está disponível na aba Coletores.")
+                    st.rerun()
+            except Exception as e:
+                st.error(f"Erro ao cadastrar coletor: {e}")
+
 
 
 def generic_crud(
@@ -714,7 +982,7 @@ def pagina_avariados():
         c1, c2 = st.columns(2)
         with c1:
             serial = campo_serial("NÚMERO DE SÉRIE", "avaria", c1, modelo_key="avaria_modelo")
-            modelo_sugerido_avaria = str(obter_serial(serial).get("modelo") or "")
+            modelo_sugerido_avaria = SERIAL_MODELO.get(str(serial).strip().upper(), "")
             modelo_key = "avaria_modelo"
             if modelo_key not in st.session_state:
                 st.session_state[modelo_key] = modelo_sugerido_avaria
@@ -724,7 +992,7 @@ def pagina_avariados():
             setor = c1.text_input("SETOR ONDE ESTAVA", key="avaria_setor")
             usuario = campo_usuario("USUÁRIO", "avaria", c1, matricula_key="avaria_matricula")
         with c2:
-            matricula_auto = obter_matricula(usuario)
+            matricula_auto = USUARIOS_MATRICULAS.get(usuario, "")
             if matricula_auto and st.session_state.get("avaria_matricula") != matricula_auto:
                 st.session_state["avaria_matricula"] = matricula_auto
             matricula = c2.text_input("MATRÍCULA DO USUÁRIO", key="avaria_matricula", disabled=bool(matricula_auto))
@@ -739,7 +1007,7 @@ def pagina_avariados():
                 st.error("Informe o número de série.")
             else:
                 try:
-                    modelo_final = str(obter_serial(serial).get("modelo") or modelo.strip().upper())
+                    modelo_final = SERIAL_MODELO.get(serial.strip().upper(), modelo.strip().upper())
                     payload = {
                         "serial": serial.strip().upper(),
                         "modelo": modelo_final,
@@ -859,13 +1127,15 @@ def pagina_avariados():
                 f"retorno_{registro['id']}",
                 matricula_key=f"retorno_matricula_{registro['id']}",
             )
-            matricula_auto_retorno = obter_matricula(novo_usuario)
+            matricula_auto_retorno = USUARIOS_MATRICULAS.get(novo_usuario, "")
             matricula_retorno = st.text_input(
                 "MATRÍCULA DO NOVO USUÁRIO",
                 key=f"retorno_matricula_{registro['id']}",
                 disabled=bool(matricula_auto_retorno),
             )
-            nova_funcao = st.selectbox("FUNÇÃO", valores_opcao("funcao"), key=f"retorno_funcao_{registro['id']}")
+            nova_funcao = st.selectbox("FUNÇÃO", FUNCOES_PADRAO + ["ADICIONAR"], key=f"retorno_funcao_{registro['id']}")
+            if nova_funcao == "ADICIONAR":
+                nova_funcao = st.text_input("Nova função", key=f"retorno_nova_funcao_{registro['id']}")
             confirmar = st.button("Confirmar retorno para uso", type="primary", use_container_width=True, key=f"confirmar_retorno_{registro['id']}")
 
             if confirmar:
@@ -1048,16 +1318,16 @@ if page == "Dashboard":
     show_table(em_uso_df.head(8), COLLECTOR_LABELS)
 
 
-elif page == "Cadastro de Coletores":
-    st.title("Cadastro de Coletores")
-    st.caption("Cadastre o equipamento. O serial precisa estar cadastrado com seus vínculos; ao selecioná-lo, os dados relacionados são preenchidos automaticamente.")
-    with st.container():
-        collector_form()
-
-
 elif page == "Coletores":
     st.title("Coletores")
-    st.caption("Lista patrimonial dos equipamentos cadastrados. Novos registros aparecem aqui automaticamente após salvar na aba Cadastro de Coletores.")
+    st.caption(
+        "Cadastro patrimonial dos equipamentos. "
+        "Cadastro com seleção de função, modelo, finalidade e responsável."
+    )
+
+    with st.expander("➕ Cadastrar novo coletor", expanded=True):
+        collector_form()
+
     df = fetch("coletores")
     st.subheader("Coletores cadastrados")
 
@@ -1111,6 +1381,10 @@ elif page == "Coletores":
         st.info("Nenhum coletor cadastrado.")
 
 
+elif page == "Cadastro de Coletores":
+    pagina_cadastro_coletor_serial()
+
+
 elif page == "Quantidade por PDV":
     generic_crud(
         "quantidade_pdv",
@@ -1137,7 +1411,7 @@ elif page == "Quantidade por Modelo":
             "modelo": "MODELO",
             "quantidade": "QUANTIDADE",
         },
-        suggestions=[r for r in valores_opcao("modelo") if r],
+        suggestions=SUGGESTED_MODELS,
     )
 
 
