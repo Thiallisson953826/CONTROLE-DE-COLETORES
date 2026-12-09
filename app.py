@@ -118,13 +118,42 @@ AVARIADO_LABELS = {
     "observacao": "OBSERVAÇÃO (COMO ACONTECEU)",
 }
 
-SUGGESTED_MODELS = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
+SUGGESTED_MODELS = ["UROVO RT40", "MOVE FAST 2KN N", "ZEBRA MC220J", "HONEYWELL EDA60K", "HPRT"]
 
 FUNCOES_PADRAO = [
     "SEPARACAO", "SEPARACAO CEL", "CONFERENTE REC", "CONFERENTE EXP",
     "EMPILHADOR", "CONTROLE ESTOQUE",
 ]
-MODELOS_PADRAO = ["UROVO", "HONEYWELL", "ZEBRA", "HPRT", "MOV FEST"]
+MODELOS_PADRAO = ["UROVO RT40", "MOVE FAST 2KN N", "ZEBRA MC220J", "HONEYWELL EDA60K", "HPRT"]
+# Nomes completos usados na aba EM ESTOQUE para identificar cada equipamento.
+MODELOS_IDENTIFICACAO = [
+    "UROVO RT40",
+    "MOVE FAST 2KN N",
+    "ZEBRA MC220J",
+    "HONEYWELL EDA60K",
+]
+MODELO_EXIBICAO = {
+    "UROVO": "UROVO RT40",
+    "UROVO RT40": "UROVO RT40",
+    "MOV FEST": "MOVE FAST 2KN N",
+    "MOVE FAST": "MOVE FAST 2KN N",
+    "MOVE FAST 2KN N": "MOVE FAST 2KN N",
+    "ZEBRA": "ZEBRA MC220J",
+    "ZEBRA MC220J": "ZEBRA MC220J",
+    "HONEYWELL": "HONEYWELL EDA60K",
+    "HONEYWELL EDA60K": "HONEYWELL EDA60K",
+}
+MODELO_FABRICANTE = {
+    "UROVO RT40": "UROVO",
+    "MOVE FAST 2KN N": "MOVE FAST",
+    "ZEBRA MC220J": "ZEBRA",
+    "HONEYWELL EDA60K": "HONEYWELL",
+}
+
+def nome_modelo_identificacao(valor):
+    texto = str(valor or "").strip().upper()
+    return MODELO_EXIBICAO.get(texto, texto)
+
 FINALIDADES_PADRAO = ["OPERAÇÃO", "ADMINISTRATIVO", "TI"]
 GALPOES_PADRAO = [
     "G1 - TAD", "G2 - TAD", "G4 - TAD", "G5 - TDC", "G6 - TDC",
@@ -289,30 +318,62 @@ def excluir_opcao_banco(tipo, valor):
 
 
 def mapa_seriais_banco():
-    mapa_modelo = dict(SERIAL_MODELO)
+    # Primeiro aplica a relação de seriais já conhecida no código. Assim, os
+    # equipamentos que já estavam na lista recebem o nome completo do modelo.
+    mapa_modelo = {
+        str(serial).strip().upper(): nome_modelo_identificacao(modelo)
+        for serial, modelo in SERIAL_MODELO.items()
+    }
     mapa_numero = dict(SERIAL_NUMERO_COLETOR)
     try:
         resp = (supabase.table("listas_opcoes").select("valor,vinculo,numero_coletor")
                 .eq("tipo", "serial").eq("ativo", True).execute())
         for item in (resp.data or []):
             serial = str(item.get("valor") or "").strip().upper()
-            if serial:
-                mapa_modelo[serial] = str(item.get("vinculo") or "").strip().upper()
-                mapa_numero[serial] = str(item.get("numero_coletor") or "")
+            if not serial:
+                continue
+
+            # O vínculo antigo (UROVO, MOV FEST, ZEBRA ou HONEYWELL) é
+            # convertido para o novo nome completo. Se estiver vazio, mantém
+            # o modelo identificado pela relação de seriais já existente.
+            modelo_vinculado = nome_modelo_identificacao(item.get("vinculo"))
+            modelo_conhecido = mapa_modelo.get(serial, "")
+            if modelo_conhecido in MODELOS_IDENTIFICACAO:
+                mapa_modelo[serial] = modelo_conhecido
+            elif modelo_vinculado:
+                mapa_modelo[serial] = modelo_vinculado
+
+            numero_banco = str(item.get("numero_coletor") or "").strip()
+            if numero_banco:
+                mapa_numero[serial] = numero_banco
     except Exception:
         pass
     return mapa_modelo, mapa_numero
 
 
 def mapa_fabricantes_banco():
-    mapa = dict(SERIAL_MODELO)
+    mapa = {}
+    mapa_modelos, _ = mapa_seriais_banco()
+    for serial, modelo in mapa_modelos.items():
+        fabricante_modelo = MODELO_FABRICANTE.get(nome_modelo_identificacao(modelo))
+        if fabricante_modelo:
+            mapa[serial] = fabricante_modelo
+        elif modelo:
+            mapa[serial] = str(modelo).strip().upper()
+
     try:
         resp = (supabase.table("listas_opcoes").select("valor,fabricante,vinculo")
                 .eq("tipo", "serial").eq("ativo", True).execute())
         for item in (resp.data or []):
             serial = str(item.get("valor") or "").strip().upper()
-            if serial:
-                mapa[serial] = str(item.get("fabricante") or item.get("vinculo") or "").strip().upper()
+            if not serial:
+                continue
+            modelo = nome_modelo_identificacao(mapa_modelos.get(serial, item.get("vinculo")))
+            fabricante_modelo = MODELO_FABRICANTE.get(modelo)
+            fabricante_banco = str(item.get("fabricante") or "").strip().upper()
+            # Padroniza também o fabricante legado, sem perder fabricante
+            # próprio de modelos que não fazem parte dos quatro padronizados.
+            mapa[serial] = fabricante_modelo or fabricante_banco or str(item.get("vinculo") or "").strip().upper()
     except Exception:
         pass
     return mapa
@@ -386,6 +447,8 @@ def show_table(df, labels=None):
         columns=["id", "created_at", "updated_at"],
         errors="ignore",
     ).copy()
+    if "modelo" in view.columns:
+        view["modelo"] = view["modelo"].apply(nome_modelo_identificacao)
 
     if labels:
         view = view.rename(columns=labels)
@@ -535,7 +598,9 @@ def collector_form(existing=None, key_prefix="new"):
     def select_add(label, options, field, col, current=""):
         tipo = {"funcao": "funcao", "galpao_setor": "galpao", "modelo": "modelo",
                 "finalidade": "finalidade", "fabricante": "fabricante"}[field]
-        opts = opcoes_banco(tipo, options)
+        opts_originais = opcoes_banco(tipo, options)
+        mapa_opcoes_modelo = {nome_modelo_identificacao(v): v for v in opts_originais} if field == "modelo" else {v: v for v in opts_originais}
+        opts = list(dict.fromkeys(mapa_opcoes_modelo.keys()))
         all_opts = opts + ([current] if current and current not in opts else []) + ["ADICIONAR", "EXCLUIR"]
         chosen = col.selectbox(label, all_opts,
             index=all_opts.index(current) if current in all_opts else 0,
@@ -557,14 +622,14 @@ def collector_form(existing=None, key_prefix="new"):
                 excluir = col.selectbox(f"Selecione {label.lower()} para excluir", removiveis, key=f"{key_prefix}_{field}_delete_select")
                 if col.button(f"EXCLUIR {label}", key=f"{key_prefix}_{field}_delete"):
                     try:
-                        excluir_opcao_banco(tipo, excluir)
+                        excluir_opcao_banco(tipo, mapa_opcoes_modelo.get(excluir, excluir))
                         st.rerun()
                     except Exception as e:
                         col.error(f"Não foi possível excluir a opção: {e}")
             else:
                 col.info("Não há opções disponíveis para excluir.")
             return current
-        return chosen
+        return nome_modelo_identificacao(chosen) if field == "modelo" else chosen
 
     c1, c2, c3 = st.columns(3)
     funcao = select_add("FUNÇÃO", FUNCOES_PADRAO, "funcao", c1, str(existing.get("funcao") or ""))
@@ -722,7 +787,8 @@ def pagina_cadastro_coletor_serial():
 
     st.subheader("Cadastrar novo coletor na lista")
     serial_novo = st.text_input("SERIAL", key="novo_serial_lista").strip().upper()
-    modelos = opcoes_banco("modelo", MODELOS_PADRAO)
+    modelos_originais = opcoes_banco("modelo", MODELOS_PADRAO)
+    modelos = list(dict.fromkeys(nome_modelo_identificacao(v) for v in modelos_originais))
     fabricantes = opcoes_banco("fabricante", FABRICANTES_PADRAO)
     c1, c2 = st.columns(2)
     modelo_escolhido = c1.selectbox(
@@ -1042,7 +1108,7 @@ def pagina_avariados():
         c1, c2 = st.columns(2)
         with c1:
             serial = campo_serial("NÚMERO DE SÉRIE", "avaria", c1, modelo_key="avaria_modelo")
-            modelo_sugerido_avaria = SERIAL_MODELO.get(str(serial).strip().upper(), "")
+            modelo_sugerido_avaria = nome_modelo_identificacao(SERIAL_MODELO.get(str(serial).strip().upper(), ""))
             modelo_key = "avaria_modelo"
             if modelo_key not in st.session_state:
                 st.session_state[modelo_key] = modelo_sugerido_avaria
@@ -1067,7 +1133,7 @@ def pagina_avariados():
                 st.error("Informe o número de série.")
             else:
                 try:
-                    modelo_final = SERIAL_MODELO.get(serial.strip().upper(), modelo.strip().upper())
+                    modelo_final = nome_modelo_identificacao(SERIAL_MODELO.get(serial.strip().upper(), modelo.strip().upper()))
                     payload = {
                         "serial": serial.strip().upper(),
                         "modelo": modelo_final,
@@ -1218,7 +1284,7 @@ def pagina_em_estoque():
 
     st.metric("COLETORES DISPONÍVEIS", len(estoque))
     if estoque:
-        dados = [{"SERIAL": serial, "MODELO": mapa_modelos.get(serial, ""),
+        dados = [{"SERIAL": serial, "MODELO": nome_modelo_identificacao(mapa_modelos.get(serial, "")),
                   "FABRICANTE": mapa_fabricantes.get(serial, ""),
                   "NÚMERO DO COLETOR": mapa_numeros.get(serial, ""),
                   "SITUAÇÃO": "EM ESTOQUE"} for serial in estoque]
@@ -1230,14 +1296,14 @@ def pagina_em_estoque():
     st.subheader("Adicionar novo coletor ao estoque")
     with st.expander("➕ ADICIONAR", expanded=False):
         serial_novo = st.text_input("SERIAL", key="estoque_novo_serial").strip().upper()
-        modelos = opcoes_banco("modelo", MODELOS_PADRAO)
-        fabricantes = opcoes_banco("fabricante", FABRICANTES_PADRAO)
-        c1, c2, c3 = st.columns(3)
-        modelo_novo = c1.selectbox("MODELO", [""] + modelos, key="estoque_novo_modelo")
-        fabricante_novo = c2.selectbox("FABRICANTE", [""] + fabricantes, key="estoque_novo_fabricante")
-        numero_novo = c3.text_input("NÚMERO DO COLETOR", key="estoque_novo_numero").strip()
+        c1, c2 = st.columns(2)
+        modelo_novo = c1.selectbox("MODELO", [""] + MODELOS_IDENTIFICACAO, key="estoque_novo_modelo")
+        fabricante_novo = MODELO_FABRICANTE.get(modelo_novo, "")
+        if modelo_novo:
+            c1.caption(f"Fabricante identificado: {fabricante_novo}")
+        numero_novo = c2.text_input("NÚMERO DO COLETOR", key="estoque_novo_numero").strip()
         if st.button("ADICIONAR AO ESTOQUE", type="primary", key="btn_estoque_adicionar"):
-            if not all([serial_novo, modelo_novo, fabricante_novo, numero_novo]):
+            if not all([serial_novo, modelo_novo, numero_novo]):
                 st.error("Preencha todos os campos.")
             elif serial_novo in baixados:
                 st.error("Este serial está BAIXADO e não pode ser reutilizado.")
