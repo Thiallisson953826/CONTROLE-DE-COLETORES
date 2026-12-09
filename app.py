@@ -41,6 +41,7 @@ page = st.sidebar.radio(
     [
         "Dashboard",
         "Coletores",
+        "EM ESTOQUE",
         "Cadastro de Coletores",
         "Quantidade por PDV",
         "Quantidade por Modelo",
@@ -418,9 +419,27 @@ def atualizar_modelo_pelo_serial(serial_key, modelo_key):
     st.session_state[modelo_key] = mapa_modelo.get(serial_atual, "")
 
 
+def seriais_baixados():
+    """Retorna seriais com baixa lógica; esses equipamentos não podem voltar à operação."""
+    try:
+        registros = (supabase.table("coletores").select("serial,situacao,status")
+                     .execute()).data or []
+    except Exception:
+        registros = []
+    baixados = set()
+    for r in registros:
+        situacao = str(r.get("situacao") or "").strip().upper()
+        status = str(r.get("status") or "").strip().upper()
+        if "BAIXADO" in {situacao, status}:
+            serial = str(r.get("serial") or "").strip().upper()
+            if serial:
+                baixados.add(serial)
+    return baixados
+
+
 def lista_seriais_cadastrados():
-    """Lista somente os seriais ativos da tabela de opções do banco."""
-    return sorted(set(opcoes_banco("serial", list(SERIAL_MODELO))))
+    """Lista seriais ativos, excluindo os que receberam baixa lógica."""
+    return sorted(set(opcoes_banco("serial", list(SERIAL_MODELO))) - seriais_baixados())
 
 
 def campo_serial(label, key_prefix, coluna=None, atual="", dentro_formulario=False, modelo_key=None, fabricante_key=None, numero_key=None):
@@ -495,7 +514,7 @@ def collector_form(existing=None, key_prefix="new"):
         numero_key=f"{key_prefix}_numero_coletor",
     )
 
-    situacao_opcoes = ["EM USO", "AVARIADO", "BAIXADO"]
+    situacao_opcoes = ["EM USO", "AVARIADO"]
     situacao = c2.selectbox("SITUAÇÃO", situacao_opcoes,
         index=situacao_opcoes.index(str(existing.get("situacao") or "EM USO").upper())
         if str(existing.get("situacao") or "EM USO").upper() in situacao_opcoes else 0,
@@ -623,6 +642,9 @@ def collector_form(existing=None, key_prefix="new"):
                 values["modelo"] = modelo_identificado
                 values["fabricante"] = fabricante_identificado or values["fabricante"] or modelo_identificado
             try:
+                if serial_chave in seriais_baixados():
+                    st.error("Este serial está BAIXADO. Ele não pode ser cadastrado nem voltar ao uso.")
+                    return
                 registros_existentes = (
                     supabase.table("coletores")
                     .select("id, serial, numero_coletor, status, situacao")
@@ -642,7 +664,7 @@ def collector_form(existing=None, key_prefix="new"):
                             status_existente = str(registro_existente.get("status") or "").strip().upper()
                             status_registro = {situacao_existente, status_existente}
 
-                            if "CONTROLE DE ESTOQUE" in status_registro:
+                            if "EM ESTOQUE" in status_registro or "CONTROLE DE ESTOQUE" in status_registro:
                                 id_destino = registro_existente.get("id")
                                 retornando_do_estoque = True
                                 values["situacao"] = "EM USO"
@@ -686,7 +708,7 @@ def collector_form(existing=None, key_prefix="new"):
                     for ocorrencia in ocorrencias:
                         if str(ocorrencia.get("status") or "").strip().upper() == "REPARADO":
                             save_record("avariados", {"status": "REINTEGRADO"}, ocorrencia["id"])
-                    st.success("Coletor retirado do Controle de Estoque e cadastrado novamente como EM USO.")
+                    st.success("Coletor retirado do estoque e cadastrado novamente como EM USO.")
                 else:
                     st.success("Coletor salvo com sucesso.")
                 st.rerun()
@@ -1062,6 +1084,7 @@ def pagina_avariados():
                         supabase.table("coletores")
                         .select("*")
                         .eq("serial", serial.strip())
+                        .order("created_at", desc=True)
                         .execute()
                     )
                     if not cadastro.data:
@@ -1126,13 +1149,13 @@ def pagina_avariados():
                 save_record("avariados", status_payload, registro["id"])
 
                 # Mantém o status patrimonial sincronizado com a ocorrência de avaria.
-                encontrados = (supabase.table("coletores").select("id, status, situacao")
-                               .eq("serial", serial_status).execute()).data or []
+                encontrados = (supabase.table("coletores").select("id, status, situacao, created_at")
+                               .eq("serial", serial_status).order("created_at", desc=True).execute()).data or []
                 if encontrados:
                     coletor = encontrados[0]
                     if novo_status == "REPARADO":
-                        status_coletor = "CONTROLE DE ESTOQUE"
-                        mensagem = "Coletor reparado e enviado automaticamente para CONTROLE DE ESTOQUE."
+                        status_coletor = "EM ESTOQUE"
+                        mensagem = "Coletor reparado e enviado automaticamente para EM ESTOQUE."
                     elif novo_status == "SUCATA":
                         status_coletor = "SUCATA"
                         mensagem = "Coletor retirado dos avariados e contabilizado como SUCATA."
@@ -1154,6 +1177,108 @@ def pagina_avariados():
                 st.error(f"Erro ao atualizar status: {e}")
 
 
+def calcular_estoque_disponivel():
+    """Estoque = seriais ativos da lista central sem vínculo operacional ou baixa."""
+    seriais = set(lista_seriais_cadastrados())
+    registros = fetch("coletores")
+    ultimo_status = {}
+    if not registros.empty and "serial" in registros.columns:
+        for _, row in registros.iterrows():
+            serial = str(row.get("serial") or "").strip().upper()
+            if not serial or serial not in seriais or serial in ultimo_status:
+                continue
+            situacao = str(row.get("situacao") or "").strip().upper()
+            status = str(row.get("status") or "").strip().upper()
+            estados = {situacao, status}
+            if "BAIXADO" in estados:
+                ultimo_status[serial] = "BAIXADO"
+            elif "EM USO" in estados:
+                ultimo_status[serial] = "EM USO"
+            elif "AVARIADO" in estados:
+                ultimo_status[serial] = "AVARIADO"
+            elif "SUCATA" in estados:
+                ultimo_status[serial] = "SUCATA"
+            elif "EM ESTOQUE" in estados or "CONTROLE DE ESTOQUE" in estados:
+                ultimo_status[serial] = "EM ESTOQUE"
+            else:
+                ultimo_status[serial] = "EM ESTOQUE"
+    return sorted(serial for serial in seriais
+                  if ultimo_status.get(serial, "EM ESTOQUE") == "EM ESTOQUE")
+
+
+def pagina_em_estoque():
+    st.title("EM ESTOQUE")
+    st.caption("Coletores disponíveis e ainda não vinculados a nenhum usuário. Seriais novos da lista central entram automaticamente aqui.")
+
+    estoque = calcular_estoque_disponivel()
+    registros = fetch("coletores")
+    baixados = seriais_baixados()
+    mapa_modelos, mapa_numeros = mapa_seriais_banco()
+    mapa_fabricantes = mapa_fabricantes_banco()
+
+    st.metric("COLETORES DISPONÍVEIS", len(estoque))
+    if estoque:
+        dados = [{"SERIAL": serial, "MODELO": mapa_modelos.get(serial, ""),
+                  "FABRICANTE": mapa_fabricantes.get(serial, ""),
+                  "NÚMERO DO COLETOR": mapa_numeros.get(serial, ""),
+                  "SITUAÇÃO": "EM ESTOQUE"} for serial in estoque]
+        show_table(pd.DataFrame(dados))
+    else:
+        st.info("Não há coletores disponíveis em estoque.")
+
+    st.divider()
+    st.subheader("Adicionar novo coletor ao estoque")
+    with st.expander("➕ ADICIONAR", expanded=False):
+        serial_novo = st.text_input("SERIAL", key="estoque_novo_serial").strip().upper()
+        modelos = opcoes_banco("modelo", MODELOS_PADRAO)
+        fabricantes = opcoes_banco("fabricante", FABRICANTES_PADRAO)
+        c1, c2, c3 = st.columns(3)
+        modelo_novo = c1.selectbox("MODELO", [""] + modelos, key="estoque_novo_modelo")
+        fabricante_novo = c2.selectbox("FABRICANTE", [""] + fabricantes, key="estoque_novo_fabricante")
+        numero_novo = c3.text_input("NÚMERO DO COLETOR", key="estoque_novo_numero").strip()
+        if st.button("ADICIONAR AO ESTOQUE", type="primary", key="btn_estoque_adicionar"):
+            if not all([serial_novo, modelo_novo, fabricante_novo, numero_novo]):
+                st.error("Preencha todos os campos.")
+            elif serial_novo in baixados:
+                st.error("Este serial está BAIXADO e não pode ser reutilizado.")
+            elif serial_novo in set(lista_seriais_cadastrados()):
+                st.error("Este serial já está cadastrado e aparece automaticamente no estoque ou em outra situação.")
+            else:
+                try:
+                    salvar_opcao_banco("serial", serial_novo, modelo_novo,
+                                       numero_coletor=numero_novo, fabricante=fabricante_novo)
+                    st.success("Coletor adicionado à lista central e incluído automaticamente no estoque.")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Não foi possível adicionar: {e}")
+
+    st.divider()
+    st.subheader("Baixar coletor")
+    if estoque:
+        serial_baixar = st.selectbox("Selecione o serial para BAIXAR", [""] + estoque, key="estoque_serial_baixar")
+        if st.button("EXCLUIR / MARCAR COMO BAIXADO", type="secondary", key="btn_estoque_baixar"):
+            if not serial_baixar:
+                st.warning("Selecione um serial.")
+            else:
+                try:
+                    existentes = (supabase.table("coletores").select("id,serial")
+                                  .eq("serial", serial_baixar).execute()).data or []
+                    if existentes:
+                        supabase.table("coletores").update({"situacao":"BAIXADO", "status":"BAIXADO"}).eq("id", existentes[0]["id"]).execute()
+                    else:
+                        payload = {"serial": serial_baixar, "situacao": "BAIXADO", "status": "BAIXADO",
+                                   "modelo": mapa_modelos.get(serial_baixar, ""),
+                                   "fabricante": mapa_fabricantes.get(serial_baixar, ""),
+                                   "numero_coletor": mapa_numeros.get(serial_baixar, "")}
+                        supabase.table("coletores").insert(payload).execute()
+                    st.success("Serial marcado como BAIXADO. Ele não aparecerá no estoque nem ficará disponível para cadastro de usuário.")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Não foi possível baixar o coletor: {e}")
+    else:
+        st.caption("Não há seriais em estoque para baixar.")
+
+
 if page == "Dashboard":
     st.title("Dashboard • Controle de Coletores")
 
@@ -1173,10 +1298,10 @@ if page == "Dashboard":
     if not coletores.empty:
         status_patrimonio = coletores.get("situacao", pd.Series("", index=coletores.index)).fillna("").astype(str).str.upper().str.strip()
         status_patrimonio_alt = coletores.get("status", pd.Series("", index=coletores.index)).fillna("").astype(str).str.upper().str.strip()
-        total_controle_estoque = int((status_patrimonio.eq("CONTROLE DE ESTOQUE") | status_patrimonio_alt.eq("CONTROLE DE ESTOQUE")).sum())
+        total_controle_estoque = len(calcular_estoque_disponivel())
         total_sucata = int((status_patrimonio.eq("SUCATA") | status_patrimonio_alt.eq("SUCATA")).sum())
     else:
-        total_controle_estoque = 0
+        total_controle_estoque = len(calcular_estoque_disponivel())
         total_sucata = 0
 
     # Inclui ocorrências de sucata sem cadastro patrimonial correspondente, sem duplicar seriais.
@@ -1202,7 +1327,7 @@ if page == "Dashboard":
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("COLETORES EM USO", total_em_uso)
     m2.metric("COLETORES AVARIADOS", total_avariados)
-    m3.metric("CONTROLE DE ESTOQUE", total_controle_estoque)
+    m3.metric("EM ESTOQUE", total_controle_estoque)
     m4.metric("SUCATA", total_sucata)
     m5.metric("QUANTIDADE TOTAL POR MODELO", total_modelos)
 
@@ -1391,24 +1516,48 @@ elif page == "Coletores":
                     key_prefix=f"edit_{selected['id']}",
                 )
 
+            situacao_selecionada = str(selected.get("situacao") or selected.get("status") or "").strip().upper()
+            status_selecionado = str(selected.get("status") or selected.get("situacao") or "").strip().upper()
+            if "BAIXADO" not in {situacao_selecionada, status_selecionado} and (
+                "EM USO" in {situacao_selecionada, status_selecionado}
+            ):
+                st.markdown("**Devolver equipamento ao estoque**")
+                confirmar_devolucao = st.checkbox(
+                    "Confirmo que este coletor está sendo retirado do funcionário e ficará disponível para novo cadastro.",
+                    key=f"confirmar_devolucao_estoque_{selected['id']}",
+                )
                 if st.button(
-                    "Excluir coletor selecionado",
-                    key=f"delete_col_{selected['id']}",
+                    "DAR BAIXA DO FUNCIONÁRIO E DEVOLVER AO ESTOQUE",
+                    type="secondary",
+                    disabled=not confirmar_devolucao,
+                    key=f"devolver_estoque_{selected['id']}",
                 ):
                     try:
-                        # Exclusão lógica: preserva o histórico no banco de dados.
-                        supabase.table("coletores").update({
-                            "situacao": "BAIXADO",
-                            "status": "BAIXADO",
-                        }).eq("id", selected["id"]).execute()
-                        st.success("Coletor marcado como BAIXADO. O registro foi mantido no banco de dados.")
+                        usuario_anterior = str(selected.get("usuario_novo") or "").strip()
+                        alteracoes = {
+                            "situacao": "EM ESTOQUE",
+                            "status": "EM ESTOQUE",
+                            "usuario_antigo": usuario_anterior or selected.get("usuario_antigo"),
+                            "usuario_novo": None,
+                            "matricula": None,
+                            "funcao": None,
+                            "galpao_setor": None,
+                            "pdv": None,
+                        }
+                        supabase.table("coletores").update(alteracoes).eq("id", selected["id"]).execute()
+                        st.success("Vínculo encerrado. O coletor voltou para EM ESTOQUE e poderá receber um novo cadastro na aba Coletores.")
                         st.rerun()
                     except Exception as e:
-                        st.error(f"Erro ao baixar coletor: {e}")
+                        st.error(f"Não foi possível devolver o coletor ao estoque: {e}")
+
         else:
             st.info("Não há coletores ativos nesta lista. Os registros baixados continuam guardados no banco de dados.")
     else:
         st.info("Nenhum coletor cadastrado.")
+
+
+elif page == "EM ESTOQUE":
+    pagina_em_estoque()
 
 
 elif page == "Cadastro de Coletores":
