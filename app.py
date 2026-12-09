@@ -712,7 +712,7 @@ def collector_form(existing=None, key_prefix="new"):
                     return
                 registros_existentes = (
                     supabase.table("coletores")
-                    .select("id, serial, numero_coletor, status, situacao")
+                    .select("id, serial, numero_coletor, modelo, status, situacao")
                     .execute()
                 ).data or []
                 id_atual = existing.get("id")
@@ -761,8 +761,16 @@ def collector_form(existing=None, key_prefix="new"):
                     if serial_existente and serial_existente == serial_chave:
                         st.error("Esse serial já está cadastrado em outro coletor.")
                         return
-                    if values["numero_coletor"] and numero_existente == values["numero_coletor"]:
-                        st.error("Esse número de coletor já está vinculado a outro equipamento.")
+                    modelo_existente = nome_modelo_identificacao(registro_existente.get("modelo"))
+                    modelo_atual = nome_modelo_identificacao(values.get("modelo"))
+                    if (
+                        values["numero_coletor"]
+                        and numero_existente == values["numero_coletor"]
+                        and modelo_existente
+                        and modelo_atual
+                        and modelo_existente == modelo_atual
+                    ):
+                        st.error("Esse número de coletor já está vinculado a outro equipamento do mesmo modelo.")
                         return
 
                 save_record("coletores", values, id_destino)
