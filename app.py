@@ -1359,6 +1359,8 @@ def pagina_em_estoque():
                                    # Como este registro é apenas uma baixa de estoque,
                                    # identifica a operação sem inventar um funcionário.
                                    "usuario_novo": "BAIXA DE ESTOQUE",
+                                   # A coluna funcao também é NOT NULL no banco.
+                                   "funcao": "BAIXA DE ESTOQUE",
                                    "modelo": mapa_modelos.get(serial_baixar, ""),
                                    "fabricante": mapa_fabricantes.get(serial_baixar, ""),
                                    "numero_coletor": mapa_numeros.get(serial_baixar, ""),
