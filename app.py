@@ -1354,17 +1354,24 @@ def pagina_em_estoque():
                             "detalhes": detalhes_atualizados,
                         }).eq("id", existentes[0]["id"]).execute()
                     else:
-                        payload = {"serial": serial_baixar, "situacao": "BAIXADO", "status": "BAIXADO",
-                                   # A coluna usuario_novo é NOT NULL no Supabase.
-                                   # Como este registro é apenas uma baixa de estoque,
-                                   # identifica a operação sem inventar um funcionário.
-                                   "usuario_novo": "BAIXA DE ESTOQUE",
-                                   # A coluna funcao também é NOT NULL no banco.
-                                   "funcao": "BAIXA DE ESTOQUE",
-                                   "modelo": mapa_modelos.get(serial_baixar, ""),
-                                   "fabricante": mapa_fabricantes.get(serial_baixar, ""),
-                                   "numero_coletor": mapa_numeros.get(serial_baixar, ""),
-                                   "detalhes": f"OBSERVAÇÃO DA BAIXA: {observacao_baixa}"}
+                        payload = {
+                            "serial": serial_baixar,
+                            "situacao": "BAIXADO",
+                            "status": "BAIXADO",
+                            # Este registro representa somente a baixa do serial no estoque;
+                            # os campos obrigatórios recebem identificação explícita da operação,
+                            # sem atribuir o equipamento a um funcionário ou PDV real.
+                            "usuario_novo": "BAIXA DE ESTOQUE",
+                            "matricula": "N/A - BAIXA DE ESTOQUE",
+                            "funcao": "BAIXA DE ESTOQUE",
+                            "galpao_setor": "BAIXA DE ESTOQUE",
+                            "pdv": "N/A - BAIXA DE ESTOQUE",
+                            "modelo": mapa_modelos.get(serial_baixar, "NÃO IDENTIFICADO"),
+                            "fabricante": mapa_fabricantes.get(serial_baixar, "NÃO IDENTIFICADO"),
+                            "numero_coletor": mapa_numeros.get(serial_baixar, ""),
+                            "finalidade": "BAIXA DE ESTOQUE",
+                            "detalhes": f"OBSERVAÇÃO DA BAIXA: {observacao_baixa}",
+                        }
                         supabase.table("coletores").insert(payload).execute()
                     st.success("Serial marcado como BAIXADO. O motivo ficou registrado no histórico do coletor.")
                     st.rerun()
@@ -1633,11 +1640,13 @@ elif page == "Coletores":
                             "situacao": "EM ESTOQUE",
                             "status": "EM ESTOQUE",
                             "usuario_antigo": usuario_anterior or selected.get("usuario_antigo"),
-                            "usuario_novo": None,
-                            "matricula": None,
-                            "funcao": None,
-                            "galpao_setor": None,
-                            "pdv": None,
+                            # Limpa o vínculo sem gravar NULL em colunas que podem
+                            # possuir restrição NOT NULL no Supabase.
+                            "usuario_novo": "",
+                            "matricula": "",
+                            "funcao": "",
+                            "galpao_setor": "",
+                            "pdv": "",
                         }
                         supabase.table("coletores").update(alteracoes).eq("id", selected["id"]).execute()
                         st.success("Vínculo encerrado. O coletor voltou para EM ESTOQUE e poderá receber um novo cadastro na aba Coletores.")
