@@ -1361,16 +1361,27 @@ def pagina_em_estoque():
                             # Este registro representa somente a baixa do serial no estoque;
                             # os campos obrigatórios recebem identificação explícita da operação,
                             # sem atribuir o equipamento a um funcionário ou PDV real.
+                            # Preenche os campos obrigatórios da tabela para que a baixa
+                            # de um serial ainda não cadastrado em coletores não falhe.
                             "usuario_novo": "BAIXA DE ESTOQUE",
                             "matricula": "N/A - BAIXA DE ESTOQUE",
+                            "usuario_antigo": "N/A - BAIXA DE ESTOQUE",
                             "funcao": "BAIXA DE ESTOQUE",
                             "galpao_setor": "BAIXA DE ESTOQUE",
                             "pdv": "N/A - BAIXA DE ESTOQUE",
-                            "modelo": mapa_modelos.get(serial_baixar, "NÃO IDENTIFICADO"),
-                            "fabricante": mapa_fabricantes.get(serial_baixar, "NÃO IDENTIFICADO"),
-                            "numero_coletor": mapa_numeros.get(serial_baixar, ""),
+                            "modelo": mapa_modelos.get(serial_baixar, "NÃO IDENTIFICADO") or "NÃO IDENTIFICADO",
+                            "fabricante": mapa_fabricantes.get(serial_baixar, "NÃO IDENTIFICADO") or "NÃO IDENTIFICADO",
+                            "numero_coletor": mapa_numeros.get(serial_baixar, "") or "NÃO INFORMADO",
                             "finalidade": "BAIXA DE ESTOQUE",
-                            "detalhes": f"OBSERVAÇÃO DA BAIXA: {observacao_baixa}",
+                            "fornecedor": "NÃO INFORMADO - BAIXA DE ESTOQUE",
+                            # A coluna data_compra é mantida preenchida para respeitar
+                            # o NOT NULL legado; a observação esclarece que a compra é desconhecida.
+                            "data_compra": date.today().isoformat(),
+                            "nota_fiscal": "NÃO INFORMADA - BAIXA DE ESTOQUE",
+                            "detalhes": (
+                                "DATA DE COMPRA NÃO INFORMADA. REGISTRO CRIADO PARA BAIXA DE ESTOQUE.\n"
+                                f"OBSERVAÇÃO DA BAIXA: {observacao_baixa}"
+                            ),
                         }
                         supabase.table("coletores").insert(payload).execute()
                     st.success("Serial marcado como BAIXADO. O motivo ficou registrado no histórico do coletor.")
