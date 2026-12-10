@@ -1330,22 +1330,41 @@ def pagina_em_estoque():
     st.subheader("Baixar coletor")
     if estoque:
         serial_baixar = st.selectbox("Selecione o serial para BAIXAR", [""] + estoque, key="estoque_serial_baixar")
+        observacao_baixa = st.text_area(
+            "OBSERVAÇÃO DA BAIXA (informe o motivo)",
+            placeholder="Ex.: equipamento danificado, extraviado, devolvido ou substituído.",
+            key="estoque_observacao_baixa",
+        ).strip()
         if st.button("EXCLUIR / MARCAR COMO BAIXADO", type="secondary", key="btn_estoque_baixar"):
             if not serial_baixar:
                 st.warning("Selecione um serial.")
+            elif not observacao_baixa:
+                st.warning("Informe a observação e o motivo da baixa.")
             else:
                 try:
-                    existentes = (supabase.table("coletores").select("id,serial")
+                    existentes = (supabase.table("coletores").select("id,serial,detalhes")
                                   .eq("serial", serial_baixar).execute()).data or []
                     if existentes:
-                        supabase.table("coletores").update({"situacao":"BAIXADO", "status":"BAIXADO"}).eq("id", existentes[0]["id"]).execute()
+                        detalhes_atuais = str(existentes[0].get("detalhes") or "").strip()
+                        registro_observacao = f"OBSERVAÇÃO DA BAIXA: {observacao_baixa}"
+                        detalhes_atualizados = (detalhes_atuais + "\n" + registro_observacao).strip() if detalhes_atuais else registro_observacao
+                        supabase.table("coletores").update({
+                            "situacao": "BAIXADO",
+                            "status": "BAIXADO",
+                            "detalhes": detalhes_atualizados,
+                        }).eq("id", existentes[0]["id"]).execute()
                     else:
                         payload = {"serial": serial_baixar, "situacao": "BAIXADO", "status": "BAIXADO",
+                                   # A coluna usuario_novo é NOT NULL no Supabase.
+                                   # Como este registro é apenas uma baixa de estoque,
+                                   # identifica a operação sem inventar um funcionário.
+                                   "usuario_novo": "BAIXA DE ESTOQUE",
                                    "modelo": mapa_modelos.get(serial_baixar, ""),
                                    "fabricante": mapa_fabricantes.get(serial_baixar, ""),
-                                   "numero_coletor": mapa_numeros.get(serial_baixar, "")}
+                                   "numero_coletor": mapa_numeros.get(serial_baixar, ""),
+                                   "detalhes": f"OBSERVAÇÃO DA BAIXA: {observacao_baixa}"}
                         supabase.table("coletores").insert(payload).execute()
-                    st.success("Serial marcado como BAIXADO. Ele não aparecerá no estoque nem ficará disponível para cadastro de usuário.")
+                    st.success("Serial marcado como BAIXADO. O motivo ficou registrado no histórico do coletor.")
                     st.rerun()
                 except Exception as e:
                     st.error(f"Não foi possível baixar o coletor: {e}")
