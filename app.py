@@ -16,26 +16,144 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-.stApp { background: #0B1220; color: #E8EEF8; }
-[data-testid="stSidebar"] { background: #111A2E; }
-[data-testid="stSidebar"] * { color: #E8EEF8 !important; }
-.block-container { padding-top: 1.4rem; }
+/* IDENTIDADE VISUAL — CENTRAL DE COLETORES TDC */
+:root {
+    --bg: #07111f;
+    --panel: #101f33;
+    --panel-soft: #142943;
+    --line: #263f5d;
+    --cyan: #20c7d9;
+    --blue: #3987f6;
+    --text: #edf5ff;
+    --muted: #9db1c9;
+}
+.stApp {
+    background:
+        radial-gradient(ellipse at 12% 0%, rgba(32,199,217,.12), transparent 34%),
+        radial-gradient(ellipse at 92% 8%, rgba(57,135,246,.12), transparent 30%),
+        var(--bg);
+    color: var(--text);
+}
+.block-container { padding-top: 1.8rem; padding-bottom: 2.5rem; max-width: 1600px; }
+h1, h2, h3 { color: #f4f8ff; letter-spacing: -.025em; }
+h1 { font-weight: 800; }
+h2, h3 { font-weight: 700; }
+p, label, .stMarkdown { color: #dce8f7; }
+small, .small-note, [data-testid="stCaptionContainer"] { color: var(--muted) !important; }
+
+/* Barra lateral com identidade de equipamentos e navegação */
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #10243a 0%, #0b1728 100%);
+    border-right: 1px solid #203b57;
+}
+[data-testid="stSidebar"] > div:first-child { padding-top: 1.4rem; }
+[data-testid="stSidebar"] * { color: #eaf4ff; }
+[data-testid="stSidebar"] h1 {
+    font-size: 1.28rem;
+    line-height: 1.35;
+    font-weight: 850;
+    color: #ffffff;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] > label {
+    color: #8faecb !important;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .12em;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: .48rem .65rem;
+    margin: .12rem 0;
+    transition: .18s ease;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background: rgba(32,199,217,.10);
+    border-color: rgba(32,199,217,.25);
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+    background: linear-gradient(90deg, rgba(32,199,217,.20), rgba(57,135,246,.12));
+    border-color: rgba(32,199,217,.42);
+}
+
+/* Indicadores e cartões */
 div[data-testid="stMetric"] {
-    background:#111A2E; border:1px solid #263650;
-    padding:16px; border-radius:14px;
+    background: linear-gradient(145deg, #142943, #0e1d30);
+    border: 1px solid #2a4665;
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.16);
 }
-div[data-testid="stForm"] {
-    background:#111A2E; padding:18px;
-    border:1px solid #263650; border-radius:14px;
+div[data-testid="stMetric"] label {
+    color: #a9bfd8 !important;
+    font-size: .82rem;
+    font-weight: 700;
 }
-.stButton>button, .stDownloadButton>button { border-radius:9px; }
-h1,h2,h3 { color:#F4F7FC; }
-.small-note { color:#AAB8CC; font-size:0.9rem; }
+div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+    color: #f5fbff;
+    font-weight: 800;
+}
+div[data-testid="stForm"], [data-testid="stExpander"] {
+    background: rgba(16,31,51,.88);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+}
+div[data-testid="stForm"] { padding: 20px; }
+[data-testid="stExpander"] summary { font-weight: 700; }
+
+/* Campos */
+.stTextInput input, .stNumberInput input, .stDateInput input,
+.stTextArea textarea, [data-baseweb="select"] > div {
+    background: #0b1a2c !important;
+    color: #edf5ff !important;
+    border-color: #35516f !important;
+    border-radius: 9px !important;
+}
+input::placeholder, textarea::placeholder { color: #8299b4 !important; }
+[data-baseweb="select"] svg { color: #b9d5ec !important; }
+
+/* Botões e ações */
+.stButton > button, .stDownloadButton > button,
+[data-testid="stFormSubmitButton"] button {
+    border-radius: 10px;
+    border: 1px solid #355779;
+    font-weight: 750;
+    min-height: 2.55rem;
+    transition: .18s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+    border-color: var(--cyan);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 5px 16px rgba(32,199,217,.12);
+}
+.stButton > button[kind="primary"],
+[data-testid="stFormSubmitButton"] button[kind="primary"] {
+    background: linear-gradient(100deg, #087f9d, #2563c7);
+    border: 0;
+    color: white;
+}
+
+/* Tabelas, gráficos e divisórias */
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+    border: 1px solid #29435f;
+    border-radius: 12px;
+    overflow: hidden;
+}
+hr { border-color: #29435f; }
+[data-testid="stPlotlyChart"] {
+    background: rgba(16,31,51,.55);
+    border: 1px solid #263f5d;
+    border-radius: 14px;
+    padding: 8px;
+}
+[data-testid="stAlert"] { border-radius: 11px; }
+[data-testid="stTabs"] button { font-weight: 700; }
 </style>
 """, unsafe_allow_html=True)
 
-st.sidebar.title("📟 CONTROLE DE COLETORES")
-st.sidebar.caption("TDC • Gestão de equipamentos")
+st.sidebar.title("📟 CENTRAL DE COLETORES")
+st.sidebar.caption("▣ TDC  |  Gestão de equipamentos móveis")
 page = st.sidebar.radio(
     "NAVEGAÇÃO",
     [
@@ -1774,4 +1892,4 @@ elif page == "Exportações":
 
 
 st.sidebar.divider()
-st.sidebar.caption("Controle de Coletores • TDC")
+st.sidebar.caption("▣ CONTROLE OPERACIONAL  •  TDC")
